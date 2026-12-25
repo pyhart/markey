@@ -303,6 +303,20 @@ The command does everything:
 
 Only your own computer can open it. Posts are published only while it runs.
 
+### Always on with Windows
+
+For a Windows computer that stays on. Open PowerShell as administrator in the folder of the platform and run:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\always-on.ps1
+```
+
+The platform now starts with Windows, also when nobody signs in, and starts again after a crash. The first start takes a few minutes. Read what it says, with the setup code and the public address, in `data\markey.log`. Turn off sleep in the power settings of Windows.
+
+To give it a [public address](#give-it-a-public-address) this way, save the program as `data\tools\cloudflared.exe` and run the command again. You do not need the line `TUNNEL` in `.env`.
+
+To stop it and undo this, add `-Remove` to the command. Your data stays.
+
 ### Give it a public address
 
 Instagram, Facebook and TikTok need https. A tunnel gives your computer a public address without changes to your router. One free way is [Cloudflare Tunnel](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/), with a domain that you manage at Cloudflare:

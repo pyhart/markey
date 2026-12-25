@@ -33,6 +33,7 @@ npm run up
 | System | How |
 |---|---|
 | **Windows** | `npm run up`, or double-click `start.bat` |
+| **Windows, always on** | [Starts with the computer by itself](docs/HOSTING.md#always-on-with-windows) |
 | **Mac and Linux** | `npm run up` |
 | **Android phone, with Termux** | See [Termux](docs/HOSTING.md#termux-on-an-android-phone) |
 
