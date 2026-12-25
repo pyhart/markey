@@ -52,5 +52,8 @@ test("a server with the site key in its settings connects itself", async () => {
     env.SITE_KEY = KEY; assert.equal(await announce(`https://${moved}`), true); assert.deepEqual(site, { url: SITE, key: JSON.parse(kv.get("server")!).key }); await later(); assert.equal((await visit("GET", "/api/about")).status, 200);
   } finally { globalThis.fetch = mocked; env.SITE_URL = env.SITE_KEY = undefined; }
 });
-test("a server that is off gives a clear answer", async () => { up = false; const r = await visit("GET", "/api/about"); up = true; assert.equal(r.status, 502); assert.match(r.data.error, /does not answer/); });
+test("a server that is off gives a clear answer", async () => { up = false; const r = await visit("GET", "/api/about"); up = true; assert.equal(r.status, 502); assert.match(r.data.error, /does not answer/);
+  const mocked = globalThis.fetch; try { globalThis.fetch = (async () => new Response("<title>Bad gateway</title>", { status: 502, headers: { "content-type": "text/html; charset=UTF-8" } })) as any; const p = await visit("GET", "/api/about"); assert.equal(p.status, 502); assert.match(p.data.error, /does not answer/);
+    globalThis.fetch = (async () => Response.json({ error: "The network refused it" }, { status: 502 })) as any; assert.equal((await visit("GET", "/api/about")).data.error, "The network refused it"); } finally { globalThis.fetch = mocked; }
+});
 test("disconnecting brings the old address back", async () => { assert.equal((await visit("DELETE", "/api/platform/site", undefined, { cookie: t.cookie })).status, 200); assert.equal(site, null); assert.deepEqual([env.APP_URL, REDIRECT], [home, `${serverUrl}/oauth/callback`]); await later(); const x = await tenant("After"); assert.ok(x.ws); });

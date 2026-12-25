@@ -41,8 +41,8 @@ export default {
     if (s.key) { h.set("x-site-key", s.key); h.set("x-site-ip", req.headers.get("cf-connecting-ip") ?? ""); }
     try {
       const r = await fetch(new Request(s.url + here.pathname + here.search, { method: req.method, headers: h, body: req.body, duplex: "half", redirect: "manual" }));
-      // Cloudflare's own pages for a server that is switched off.
-      return r.status >= 520 ? say("The server does not answer. Check that it is running.", 502) : r;
+      // Cloudflare's own pages for a server that is switched off, or for a tunnel without one. Markey itself answers a 502 with JSON.
+      return r.status >= 520 || ((r.status === 502 || r.status === 504) && /text\/html/.test(r.headers.get("content-type") ?? "")) ? say("The server does not answer. Check that it is running.", 502) : r;
     } catch { return say("The server does not answer. Check that it is running.", 502); }
   },
 };
