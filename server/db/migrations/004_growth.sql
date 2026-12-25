@@ -1,0 +1,13 @@
+alter table visits add column last_at timestamptz not null default now(), add column seconds int not null default 0, add column views int not null default 0;
+create index on visits (site_id, last_at);
+alter table audits add column progress int not null default 0, add column settings jsonb not null default '{}', add column claimed_at timestamptz;
+alter table bookings add column reminded_at timestamptz;
+alter table pages add column settings jsonb not null default '{}';
+create table page_versions (id bigint generated always as identity primary key, page_id uuid not null references pages on delete cascade, version int not null, snapshot jsonb not null, author_id text, created_at timestamptz not null default now()); select ws('page_versions');
+create table ad_changes (id uuid primary key default gen_random_uuid(), connection_id uuid not null references connections on delete cascade, ad_campaign_id text not null, name text not null, change jsonb not null, status text not null default 'waiting' check (status in ('waiting','done','failed','rejected')), error text, by_id text, created_at timestamptz not null default now()); select ws('ad_changes');
+create table keywords (id uuid primary key default gen_random_uuid(), query text not null, target_page text, created_at timestamptz not null default now()); select ws('keywords'); create unique index on keywords (workspace_id, lower(query));
+grant select, insert, update, delete on page_versions, ad_changes, keywords to app_rls; grant usage on all sequences in schema public to app_rls;
+alter table booking_types add column busy_url text, add column description text, add column questions jsonb not null default '[]', add column color text;
+alter table links add column image_id uuid;
+alter table ad_stats add column platform text;
+alter table ai_tool_calls alter column created_at set default clock_timestamp();

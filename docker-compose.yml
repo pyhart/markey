@@ -1,0 +1,19 @@
+name: marketing-platform
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: owner
+      POSTGRES_PASSWORD: ${DB_OWNER_PASSWORD:?run npm run setup first}
+      POSTGRES_DB: marketing
+    ports: ["127.0.0.1:55460:5432"]
+    volumes: ["pgdata:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U owner -d marketing"]
+      interval: 3s
+      retries: 20
+  mailpit:
+    image: axllent/mailpit:latest
+    ports: ["127.0.0.1:51060:1025", "127.0.0.1:58060:8025"]
+volumes:
+  pgdata:

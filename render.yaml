@@ -1,0 +1,21 @@
+# Blueprint for render.com. New, Blueprint, choose this repository. Render charges for these plans.
+databases:
+  - name: markey-db
+    databaseName: marketing
+    user: owner
+    postgresMajorVersion: "17"
+services:
+  - type: web
+    name: markey
+    runtime: docker
+    plan: standard
+    healthCheckPath: /health
+    disk: { name: files, mountPath: /app/data, sizeGB: 10 }
+    envVars:
+      - key: DATABASE_OWNER_URL
+        fromDatabase: { name: markey-db, property: connectionString }
+      - { key: DATABASE_APP_URL, sync: false }
+      - { key: APP_URL, sync: false }
+      - { key: MASTER_KEY, sync: false }
+      - { key: AUTH_SECRET, generateValue: true }
+      - { key: SETUP_CODE, generateValue: true }

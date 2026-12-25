@@ -1,0 +1,37 @@
+import { Hono } from "hono";
+import { HTTPException } from "hono/http-exception";
+import { secureHeaders } from "hono/secure-headers";
+import { bodyLimit } from "hono/body-limit";
+import { auth } from "./auth.ts";
+import { cors } from "hono/cors";
+import { env, split } from "./env.ts";
+import { ip } from "./lib/http.ts";
+import { ApiError } from "./lib/net.ts";
+import { modules, publicModules } from "./modules/index.ts";
+
+export const app = new Hono();
+// Only used when the website lives on another host than this server.
+if (split) app.use("/api/*", async (c, next) => (c.req.path.startsWith("/api/v1") ? next() : cors({ origin: env.APP_URL, credentials: true, allowHeaders: ["content-type", "x-workspace-id"], allowMethods: ["GET", "POST", "PUT", "PATCH", "DELETE"], maxAge: 600 })(c, next)));
+app.use("/api/*", secureHeaders({ crossOriginResourcePolicy: split ? "cross-origin" : "same-origin" }));
+app.use("*", bodyLimit({ maxSize: 110 * 1024 * 1024 }));
+// Cookie requests that change something must come from our own page.
+app.use("/api/*", async (c, next) => {
+  const o = c.req.header("origin");
+  if (!["GET", "HEAD", "OPTIONS"].includes(c.req.method) && c.req.header("cookie") && o && o !== env.APP_URL && o !== env.API_URL) return c.json({ error: "Request from another site was refused" }, 403);
+  await next();
+});
+app.on(["GET", "POST"], "/api/auth/*", (c) => { const h = new Headers(c.req.raw.headers); h.set("x-client-ip", ip(c) ?? "127.0.0.1"); return auth.handler(new Request(c.req.raw, { headers: h })); });
+for (const [path, m] of publicModules) app.route(path, m as any);
+for (const [path, m] of modules) app.route(`/api${path}`, m as any);
+app.all("/api/*", (c) => c.json({ error: "Not found" }, 404));
+app.get("/health", (c) => c.json({ ok: true }));
+app.notFound((c) => c.json({ error: "Not found" }, 404));
+app.onError((e: any, c) => {
+  if (e instanceof HTTPException) return c.json({ error: e.message }, e.status);
+  if (e instanceof ApiError) return c.json({ error: e.message }, 502);
+  if (e.code === "23505") return c.json({ error: "That already exists" }, 409);
+  if (e.code === "23503") return c.json({ error: "Something this refers to does not exist, or is still in use" }, 409);
+  if (e.code === "23514" || e.code === "22P02") return c.json({ error: "One of the values is not valid" }, 422);
+  console.error(`[api] ${c.req.method} ${c.req.path}`, e);
+  return c.json({ error: "Something failed on our side. Try again." }, 500);
+});

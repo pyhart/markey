@@ -1,0 +1,45 @@
+# The whole platform on one server: database, app, and a web server that gets its own https certificate.
+# Start it with: docker compose --env-file .env.prod -f compose.prod.yml up -d --build
+name: markey
+services:
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: owner
+      POSTGRES_PASSWORD: ${DB_OWNER_PASSWORD:?set it in .env.prod}
+      POSTGRES_DB: marketing
+    volumes: ["pgdata:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U owner -d marketing"]
+      interval: 5s
+      retries: 20
+  app:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      postgres: { condition: service_healthy }
+    environment:
+      DATABASE_OWNER_URL: postgres://owner:${DB_OWNER_PASSWORD}@postgres:5432/marketing
+      DATABASE_APP_URL: postgres://app_rls:${DB_APP_PASSWORD:?set it in .env.prod}@postgres:5432/marketing
+      MASTER_KEY: ${MASTER_KEY:?set it in .env.prod}
+      AUTH_SECRET: ${AUTH_SECRET:?set it in .env.prod}
+      APP_URL: https://${DOMAIN:?set it in .env.prod}
+      API_URL: ${API_URL:-}
+      APP_NAME: ${APP_NAME:-Marketing platform}
+      SETUP_CODE: ${SETUP_CODE:-}
+      SYSTEM_SMTP_URL: ${SYSTEM_SMTP_URL:-}
+      SYSTEM_MAIL_FROM: ${SYSTEM_MAIL_FROM:-}
+    volumes: ["files:/app/data"]
+  web:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on: [app]
+    ports: ["80:80", "443:443"]
+    environment:
+      DOMAIN: ${SERVER_DOMAIN:-${DOMAIN}}
+    volumes: ["./deploy/Caddyfile:/etc/caddy/Caddyfile:ro", "caddy:/data"]
+volumes:
+  pgdata:
+  files:
+  caddy:
