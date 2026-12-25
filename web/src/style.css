@@ -66,3 +66,5 @@
 }
 @keyframes pop { from { opacity: 0; transform: translateY(4px); } } @keyframes fade { from { opacity: 0; } } @keyframes drawer { from { transform: translateX(32px); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; scroll-behavior: auto !important; } }
+/* Columns never grow wider than the screen because of a long line of text. */
+@layer base { .grid:not(.grid-flow-col) { grid-template-columns: minmax(0, 1fr); } }
