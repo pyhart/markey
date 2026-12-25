@@ -311,13 +311,15 @@ Instagram, Facebook and TikTok need https. A tunnel gives your computer a public
 2. In `.env`, set `APP_URL=https://marketing.example.com`.
 3. Start the platform again.
 
-**No domain?** With a [website on Cloudflare Pages](#website-on-cloudflare-pages) you do not need one. Install `cloudflared` and run this next to the platform:
+**No domain?** With a [website on Cloudflare Pages](#website-on-cloudflare-pages) you do not need one. Install [cloudflared](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/downloads/), add this line to `.env` and start the platform again:
 
 ```sh
-cloudflared tunnel --url http://localhost:5191
+TUNNEL=cloudflared
 ```
 
-It shows an address that ends in `trycloudflare.com`. Enter that address on your website as the server address. This is for trying things out: the address changes each time, so enter it again after each start. Answers of the assistant arrive in one piece.
+If the command is not found, write the full path of the program instead. The platform now opens the tunnel itself and shows a line such as `Public address of this server: https://some-words.trycloudflare.com`. Enter that address once on your website as the server address. The address changes after each start, and the platform then tells your website the new one by itself. This can take a minute.
+
+Cloudflare offers these free addresses for trying things out and gives no promise that they always work. For a business, use a domain. Answers of the assistant arrive in one piece.
 
 ## Raspberry Pi
 
@@ -399,6 +401,7 @@ PostgreSQL can keep each customer's data apart inside the database itself. That 
 | `SETUP_CODE` | No | The code that makes you the owner |
 | `DB_MAX` | No | Most database connections, 20 if you leave it out |
 | `SYSTEM_SMTP_URL`, `SYSTEM_MAIL_FROM` | No | Email. You can set it on the Platform page as well |
+| `TUNNEL` | No | The `cloudflared` program, for a free public address without a domain |
 | `ALLOW_PRIVATE_HOSTS` | No | Addresses in your own network that may be reached, such as Ollama |
 | `FFMPEG`, `FFPROBE` | No | Where FFmpeg is, when it is not found by itself |
 | `WHISPER_MODEL`, `PIPER`, `PIPER_VOICE` | No | Free captions and voices on your own server |

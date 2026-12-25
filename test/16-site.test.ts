@@ -1,6 +1,6 @@
 // A website on another address, such as Cloudflare Pages, that hands its visitors to this server.
 import { test, before, after } from "node:test"; import assert from "node:assert/strict"; import { Hono } from "hono";
-import { app, env, setup, teardown, tenant } from "./helpers.ts"; import { publicUrl, serverUrl, site } from "../server/env.ts"; import { REDIRECT } from "../server/lib/signin.ts"; import { claimed, setupCode } from "../server/lib/platform.ts"; import { clientIp } from "../server/lib/limit.ts";
+import { app, env, setup, teardown, tenant } from "./helpers.ts"; import { publicUrl, serverUrl, site } from "../server/env.ts"; import { REDIRECT } from "../server/lib/signin.ts"; import { claimed, setupCode } from "../server/lib/platform.ts"; import { announce, tunnelUrl } from "../server/lib/tunnel.ts"; import { clientIp } from "../server/lib/limit.ts";
 // @ts-ignore plain JavaScript, because it runs at Cloudflare
 import worker from "../web/cloudflare.js";
 const SITE = "https://site.example", KEY = "a-long-site-key-for-tests", real = globalThis.fetch, kv = new Map<string, string>(); let t: any, home = "", up = true, moved = "server.example";
@@ -29,6 +29,16 @@ test("the visitor's own address counts, and nobody can make one up", async () =>
 });
 test("a server that moved connects again without a code, another website does not", async () => {
   moved = "new.example"; assert.equal((await link()).status, 200); const other = await app.request("/api/site", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ url: "https://evil.example", key: "k".repeat(40), code: setupCode, old: JSON.parse(kv.get("server")!).key }) }); assert.equal(other.status, 403); assert.equal(site!.url, SITE);
+});
+test("a server with a new address tells the website by itself", async () => {
+  const before = JSON.parse(kv.get("server")!), mocked = globalThis.fetch; globalThis.fetch = (async (a: any, o: any) => { const r = new Request(a, o); return new URL(r.url).origin === SITE ? worker.fetch(r, cf) : mocked(r); }) as any;
+  try {
+    moved = "tunnel.example"; assert.equal(await announce(`https://${moved}`), true); assert.deepEqual(JSON.parse(kv.get("server")!), { url: `https://${moved}`, key: before.key }); assert.equal(site!.key, before.key); assert.equal(await announce(`https://${moved}`), true);
+    await assert.rejects(announce("https://nobody.example"), /No Markey server/); assert.equal(JSON.parse(kv.get("server")!).url, `https://${moved}`);
+  } finally { globalThis.fetch = mocked; }
+  for (const server_key of ["guess", KEY, before.key + "x"]) assert.equal((await visit("POST", "/_site", { server: "https://evil.example", server_key })).status, 403);
+  assert.equal((await visit("POST", "/_site", { server: "http://evil.example", server_key: before.key })).status, 422); assert.equal((await visit("GET", "/api/about")).status, 200);
+  assert.equal(tunnelUrl("failed: https://api.trycloudflare.com/tunnel"), undefined); assert.equal(tunnelUrl("|  https://two-red-dogs.trycloudflare.com  |"), "https://two-red-dogs.trycloudflare.com");
 });
 test("the owner's code works once", async () => {
   const { code } = (await visit("POST", "/api/platform/site/code", {}, { cookie: t.cookie })).data, put = (c: string) => app.request("/api/site", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ url: SITE, key: "k".repeat(40), code: c }) });
