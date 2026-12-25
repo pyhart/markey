@@ -48,18 +48,48 @@ To stop, press Ctrl and C. To start again, run the same command. Your data stays
 
 To make videos you also need [FFmpeg](https://ffmpeg.org/download.html).
 
-## Put it online
+## Host it yourself
 
-The easiest way is one server with Docker. It gets its own https certificate.
+Markey has two parts. You can run both in one place, or each in its own place.
+
+- **Backend (the server):** publishes posts on time, sends email, makes videos and keeps the data. It must always be on.
+- **Front end (the website):** what people see. The backend can show it by itself, so a second place is optional.
+
+### 1. Choose a place for the backend
+
+| Place | Cost | Good to know | Steps |
+|---|---|---|---|
+| **Small paid server (VPS)** | A monthly fee | Best for real customers. 2 GB of memory, or 4 GB for videos | [Docker](docs/HOSTING.md#1-docker-on-a-vps) or [without Docker](docs/HOSTING.md#2-vps-without-docker) |
+| **Oracle free server** | Free | Oracle can take it back when it does very little for 7 days | [Oracle](docs/HOSTING.md#a-free-server-at-oracle) |
+| **Your own PC** | Free | Posts go out only while the PC is on | [Own computer](docs/HOSTING.md#your-own-computer) |
+| **Raspberry Pi** | Free, if you have one | Small and quiet, so it can stay on all day. Videos are slow | [Raspberry Pi](docs/HOSTING.md#raspberry-pi) |
+| **Render, Railway, Fly.io and others** | Depends on the plan | Take a plan that never sleeps | [Render and similar](docs/HOSTING.md#4-render-and-similar-services) |
+| **Android phone** | Free | For trying things out | [Termux](docs/HOSTING.md#termux-on-an-android-phone) |
+
+We have not tried Oracle, the Raspberry Pi and Termux on real devices yet. Please [open an issue](https://github.com/pyhart/markey/issues) and tell us how it went.
+
+With your own domain and a server that has Docker, this is all you need. It gets its own https certificate:
 
 ```sh
 npm run setup:prod -- marketing.example.com
 docker compose --env-file .env.prod -f compose.prod.yml up -d --build
 ```
 
-**The website can live on Cloudflare Pages for free.** Ours is at https://tugger.pages.dev. You enter the address of your server on the website itself, and set up everything else on its Platform page.
+### 2. Choose a place for the front end
 
-[The hosting guide](docs/HOSTING.md) explains every way, step by step: Docker, a plain VPS, a free server, Cloudflare Pages, cPanel, Render, and a phone with Termux.
+| Place | Cost | Steps |
+|---|---|---|
+| **Together with the backend** | Nothing extra | Nothing to do. Open the address of the backend |
+| **Cloudflare Pages** | Free | [Cloudflare Pages](docs/HOSTING.md#website-on-cloudflare-pages) |
+| **cPanel, Vercel, Netlify or any host for plain files** | Depends on the host | [Website apart](docs/HOSTING.md#3-website-on-one-host-server-on-another) |
+
+### 3. Connect the two
+
+- **Together:** they are connected already.
+- **Cloudflare Pages:** open your website. Enter the address of the backend, the setup code and your site key. You can see this page at https://tugger.pages.dev. That site belongs to us, so make your own.
+- **Another host:** you give the address of the backend when you build the website.
+
+Then create your account, open the **Platform** page and enter the setup code. There you set up networks, email and payments. You do not need to edit files for that.
 
 ## Guides
 

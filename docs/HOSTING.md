@@ -12,11 +12,12 @@
 | [4. Render and similar](#4-render-and-similar-services) | No server care | Easy | Yes |
 | [5. All on cPanel](#5-everything-on-cpanel) | Small tests only | Medium | No, see the list there |
 | [Your own computer](#your-own-computer) | Trying it out, or one person | Very easy | Networks that need https need a tunnel |
+| [Raspberry Pi](#raspberry-pi) | A small computer at home that stays on | Medium | Not tested on a real one yet |
 | [Termux](#termux-on-an-android-phone) | An Android phone | Easy | Not tested on a real phone yet |
 
-You always need:
+For real use you need:
 
-- a domain name, such as `marketing.example.com`
+- a domain name, such as `marketing.example.com`. Cloudflare Pages and Oracle below show ways without one
 - 2 GB of memory. Take 4 GB if you make videos
 - https. Instagram, Facebook and TikTok refuse to work without it
 
@@ -302,6 +303,40 @@ cloudflared tunnel --url http://localhost:5191
 ```
 
 It shows an address that ends in `trycloudflare.com`. Enter that address on your website as the server address. This is for trying things out: the address changes each time, so enter it again after each start. Answers of the assistant arrive in one piece.
+
+## Raspberry Pi
+
+**This way has not been tested on a real Raspberry Pi yet.** The parts it needs all have versions for it.
+
+You need a Raspberry Pi 4 or 5 with 4 GB of memory or more, and the **64-bit** Raspberry Pi OS. An SSD is safer for your data than a memory card.
+
+1. Install Git, FFmpeg and Node 22. For Node, follow [NodeSource](https://github.com/nodesource/distributions). Check it with `node -v`. It must be 22.18 or newer.
+
+   ```sh
+   sudo apt update
+   sudo apt install -y git ffmpeg fonts-dejavu-core
+   ```
+
+2. Get Markey and start it. Do not use `sudo` here.
+
+   ```sh
+   cd ~
+   git clone https://github.com/pyhart/markey.git
+   cd markey
+   npm run up
+   ```
+
+3. Wait until you see "Ready" and the setup code. Copy the code, then stop with Ctrl and C.
+4. Let it start by itself when the Pi gets power. Run `crontab -e` and add this line at the end:
+
+   ```sh
+   @reboot cd "$HOME/markey" && PATH=/usr/local/bin:/usr/bin:/bin npm run up >> data/start.log 2>&1
+   ```
+
+5. Restart the Pi with `sudo reboot`.
+6. Give it a public address with a tunnel, as described [above](#give-it-a-public-address). You do not have to change your router.
+
+Does it not start? Look at `~/markey/data/start.log`.
 
 ## Termux on an Android phone
 
