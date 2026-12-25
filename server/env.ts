@@ -24,6 +24,7 @@ const schema = z.object({
   PLATFORM_FAL_KEY: z.string().optional(), PLATFORM_STRIPE_KEY: z.string().optional(), // for videos sold with credits
   FFMPEG: z.string().default("ffmpeg"), FFPROBE: z.string().default("ffprobe"),
   TUNNEL: z.string().optional(), // the cloudflared program, for a free public address without a domain
+  SITE_URL: z.string().url().optional(), SITE_KEY: z.string().min(16).optional(), // with TUNNEL: connects itself to this website the first time
   PLATFORM_APPS: z.string().optional(), // path to a JSON file with shared developer apps, see docs
   NODE_ENV: z.string().default("development"),
 });

@@ -44,5 +44,13 @@ test("the owner's code works once", async () => {
   const { code } = (await visit("POST", "/api/platform/site/code", {}, { cookie: t.cookie })).data, put = (c: string) => app.request("/api/site", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ url: SITE, key: "k".repeat(40), code: c }) });
   assert.equal((await put(code)).status, 200); assert.equal((await put(code)).status, 403);
 });
+test("a server with the site key in its settings connects itself", async () => {
+  const mocked = globalThis.fetch; globalThis.fetch = (async (a: any, o: any) => { const r = new Request(a, o); return new URL(r.url).origin === SITE ? worker.fetch(r, cf) : mocked(r); }) as any;
+  try {
+    assert.equal((await visit("DELETE", "/api/platform/site", undefined, { cookie: t.cookie })).status, 200); assert.equal(site, null); assert.equal(await announce(`https://${moved}`), false);
+    env.SITE_URL = SITE; env.SITE_KEY = "a-wrong-site-key-here"; await assert.rejects(announce(`https://${moved}`), /site key is not right/); assert.equal(site, null);
+    env.SITE_KEY = KEY; assert.equal(await announce(`https://${moved}`), true); assert.deepEqual(site, { url: SITE, key: JSON.parse(kv.get("server")!).key }); await later(); assert.equal((await visit("GET", "/api/about")).status, 200);
+  } finally { globalThis.fetch = mocked; env.SITE_URL = env.SITE_KEY = undefined; }
+});
 test("a server that is off gives a clear answer", async () => { up = false; const r = await visit("GET", "/api/about"); up = true; assert.equal(r.status, 502); assert.match(r.data.error, /does not answer/); });
 test("disconnecting brings the old address back", async () => { assert.equal((await visit("DELETE", "/api/platform/site", undefined, { cookie: t.cookie })).status, 200); assert.equal(site, null); assert.deepEqual([env.APP_URL, REDIRECT], [home, `${serverUrl}/oauth/callback`]); await later(); const x = await tenant("After"); assert.ok(x.ws); });

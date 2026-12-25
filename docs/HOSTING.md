@@ -315,6 +315,8 @@ The platform now starts with Windows, also when nobody signs in, and starts agai
 
 To give it a [public address](#give-it-a-public-address) this way, save the program as `data\tools\cloudflared.exe` and run the command again. You do not need the line `TUNNEL` in `.env`.
 
+Videos need [FFmpeg](https://ffmpeg.org/download.html). If it is not installed on the computer, put `ffmpeg.exe` and `ffprobe.exe` in `data\tools` too, and run the command again.
+
 To stop it and undo this, add `-Remove` to the command. Your data stays.
 
 ### Give it a public address
@@ -332,6 +334,13 @@ TUNNEL=cloudflared
 ```
 
 If the command is not found, write the full path of the program instead. The platform now opens the tunnel itself and shows a line such as `Public address of this server: https://some-words.trycloudflare.com`. Enter that address once on your website as the server address. The address changes after each start, and the platform then tells your website the new one by itself. This can take a minute.
+
+**Nothing to paste.** Add these two lines as well, and the platform connects itself to your website the first time. `SITE_KEY` is the same secret as in your Cloudflare project.
+
+```sh
+SITE_URL=https://my-markey.pages.dev
+SITE_KEY=your-site-key
+```
 
 Cloudflare offers these free addresses for trying things out and gives no promise that they always work. For a business, use a domain. Answers of the assistant arrive in one piece.
 
@@ -416,6 +425,7 @@ PostgreSQL can keep each customer's data apart inside the database itself. That 
 | `DB_MAX` | No | Most database connections, 20 if you leave it out |
 | `SYSTEM_SMTP_URL`, `SYSTEM_MAIL_FROM` | No | Email. You can set it on the Platform page as well |
 | `TUNNEL` | No | The `cloudflared` program, for a free public address without a domain |
+| `SITE_URL`, `SITE_KEY` | No | With `TUNNEL`: the website to connect to by itself, and its site key |
 | `ALLOW_PRIVATE_HOSTS` | No | Addresses in your own network that may be reached, such as Ollama |
 | `FFMPEG`, `FFPROBE` | No | Where FFmpeg is, when it is not found by itself |
 | `WHISPER_MODEL`, `PIPER`, `PIPER_VOICE` | No | Free captions and voices on your own server |

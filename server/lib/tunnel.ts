@@ -1,13 +1,20 @@
 // A free public address for a computer at home: runs Cloudflare's tunnel program next to the server.
 // Its address is new after each start, so the website in front of this server is told about it.
 import { spawn, type ChildProcess } from "node:child_process";
+import { randomBytes } from "node:crypto";
 import { env, site } from "../env.ts";
+import { saveSetting } from "./platform.ts";
 
 export const tunnelUrl = (text: string) => text.match(/https:\/\/(?!api\.)[a-z0-9-]+\.trycloudflare\.com/)?.[0];
 /** Tells the website where this server is now. The key is the one both agreed on when they were connected. */
 export async function announce(url: string) {
-  if (!site) return false;
-  const r = await fetch(`${site.url}/_site`, { method: "POST", redirect: "error", headers: { "content-type": "application/json" }, body: JSON.stringify({ server: url, server_key: site.key }), signal: AbortSignal.timeout(30_000) }), out: any = await r.json().catch(() => ({}));
+  let to = site?.url, body: any = { server: url, server_key: site?.key };
+  if (!site) {
+    if (!env.SITE_URL || !env.SITE_KEY) return false;
+    // The first time there is no shared key yet. The site key from the settings opens the website, a code for one use opens this server.
+    const code = randomBytes(18).toString("base64url"); await saveSetting("site_code", { code, until: Date.now() + 120_000 }); to = new URL(env.SITE_URL).origin; body = { server: url, site_key: env.SITE_KEY, code };
+  }
+  const r = await fetch(`${to}/_site`, { method: "POST", redirect: "error", headers: { "content-type": "application/json", origin: to! }, body: JSON.stringify(body), signal: AbortSignal.timeout(30_000) }), out: any = await r.json().catch(() => ({}));
   if (!r.ok || !out.connected) throw new Error(out.error ?? `the website answered ${r.status}`); return true;
 }
 let child: ChildProcess | undefined, timer: NodeJS.Timeout | undefined, ended = false;
