@@ -18,9 +18,30 @@ jobs:
       - run: npm run build
       - run: TEST_JOBS=2 TEST_TIME=900 npm test
   docker:
-    runs-on: ubuntu-latest
+    strategy: { matrix: { os: [ubuntu-latest, ubuntu-24.04-arm] } }
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - run: docker build -t markey .
       - run: node scripts/env-prod.mjs marketing.example.com && docker compose --env-file .env.prod -f compose.prod.yml config -q
+  # Publishes the website on Cloudflare Pages when a project is set, see docs/HOSTING.md.
+  website:
+    needs: [check]
+    if: github.event_name == 'push' && vars.CLOUDFLARE_PROJECT != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+      PROJECT: ${{ vars.CLOUDFLARE_PROJECT }}
+    steps:
+      - if: env.CLOUDFLARE_API_TOKEN == ''
+        run: echo "::notice::Add the secret CLOUDFLARE_API_TOKEN to publish the website by itself."
+      - if: env.CLOUDFLARE_API_TOKEN != ''
+        uses: actions/checkout@v4
+      - if: env.CLOUDFLARE_API_TOKEN != ''
+        uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - if: env.CLOUDFLARE_API_TOKEN != ''
+        run: npm ci && npm run website && npx --yes wrangler@4 pages deploy dist-website --project-name "$PROJECT" --branch main

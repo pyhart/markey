@@ -1,7 +1,7 @@
 // Sign-ins that need no developer app from anyone: Bluesky and Mastodon register this server by themselves,
 // and Telegram works through the one bot of the platform.
 import { createHash, generateKeyPairSync, randomUUID } from "node:crypto";
-import { publicUrl, serverUrl } from "../env.ts";
+import { onAddress, publicUrl, serverUrl } from "../env.ts";
 import { inWorkspace, owner, type Tx } from "../db/client.ts";
 import { loop } from "./jobs.ts";
 import { api, ApiError, jwt } from "./net.ts";
@@ -9,16 +9,19 @@ import { appName, loadPlatform, saveSetting, setting, telegramBot } from "./plat
 import { type Account, cleanHost, provider } from "./providers.ts";
 import { token } from "./vault.ts";
 
-export const REDIRECT = `${serverUrl}/oauth/callback`;
+export let REDIRECT = "";
 const s256 = (v: string) => createHash("sha256").update(v).digest("base64url"), newKey = () => generateKeyPairSync("ec", { namedCurve: "P-256" }).privateKey.export({ format: "jwk" }) as any;
 
 // ---- Bluesky
 const SCOPE = "atproto transition:generic", ENTRY = "https://bsky.social";
 /** Bluesky reads our description from a public https address. On a local computer it accepts a fixed local name instead. */
-const open = /^https:/.test(publicUrl) && !/\/\/(localhost|127\.|\[::1\])/.test(publicUrl);
-const local = REDIRECT.replace("//localhost", "//127.0.0.1");
-const back = open ? `${publicUrl}/oauth/callback` : local;
-const CLIENT = open ? `${publicUrl}/oauth/bluesky.json` : `http://localhost?redirect_uri=${encodeURIComponent(local)}&scope=${encodeURIComponent(SCOPE)}`;
+let open = false, back = "", CLIENT = "";
+onAddress(() => {
+  REDIRECT = `${serverUrl}/oauth/callback`; const local = REDIRECT.replace("//localhost", "//127.0.0.1");
+  open = /^https:/.test(publicUrl) && !/\/\/(localhost|127\.|\[::1\])/.test(publicUrl);
+  back = open ? `${publicUrl}/oauth/callback` : local;
+  CLIENT = open ? `${publicUrl}/oauth/bluesky.json` : `http://localhost?redirect_uri=${encodeURIComponent(local)}&scope=${encodeURIComponent(SCOPE)}`;
+});
 async function ownKey() {
   if (!setting("bluesky_key")) await owner.begin(async (tx) => { await tx`select pg_advisory_xact_lock(7301)`; await loadPlatform(); if (!setting("bluesky_key")) await saveSetting("bluesky_key", { ...newKey(), kid: randomUUID() }); });
   return setting("bluesky_key");

@@ -4,7 +4,7 @@ import { getWs, setWs, setZone, useAccount, useSession, useWorkspace, useWs } fr
 import { HubPage, HUBS } from "./hubs.tsx";
 import { Shell } from "./shell.tsx";
 import { Btn, Empty, Fail, Page, Wait } from "./ui.tsx";
-import { ForgotPassword, Invite, NewPassword, Setup, SignIn, SignUp } from "./pages/access.tsx";
+import { ConnectServer, ForgotPassword, Invite, NewPassword, Setup, SignIn, SignUp } from "./pages/access.tsx";
 
 const page = (load: () => Promise<any>, name: string) => lazy(async () => ({ default: (await load())[name] }));
 const home = () => import("./pages/home.tsx"), crm = () => import("./pages/crm.tsx"), social = () => import("./pages/social.tsx"), email = () => import("./pages/email.tsx"), inbox = () => import("./pages/inbox.tsx"), auto = () => import("./pages/automations.tsx"), capture = () => import("./pages/capture.tsx"), growth = () => import("./pages/growth.tsx"), content = () => import("./pages/content.tsx"), work = () => import("./pages/work.tsx"), connect = () => import("./pages/integrations.tsx"), settings = () => import("./pages/settings.tsx"), ai = () => import("./pages/assistant.tsx"), studio = () => import("./pages/studio.tsx"), grow = () => import("./pages/grow.tsx");
@@ -23,6 +23,7 @@ class Guard extends Component<{ children: ReactNode; at: string }, { error?: Err
 const next = (q: string) => { const n = new URLSearchParams(q).get("next") ?? ""; return /^\/(?![/\\])/.test(n) ? n : "/"; };
 export function App() {
   const s = useSession(), loc = useLocation(), signed = !!s.data?.user;
+  if (loc.pathname === "/connect-server" || (s.error as any)?.status === 428) return <ConnectServer />;
   if (s.isPending) return <div className="mx-auto max-w-xl p-10"><Wait /></div>;
   if (s.error && !s.data) return <div className="mx-auto max-w-xl p-10"><Fail error={s.error} retry={s.refetch} /></div>;
   return <Routes><Route path="/sign-in" element={signed ? <Navigate to={next(loc.search)} replace /> : <SignIn />} /><Route path="/sign-up" element={signed ? <Navigate to={next(loc.search)} replace /> : <SignUp />} /><Route path="/forgot-password" element={<ForgotPassword />} /><Route path="/new-password" element={<NewPassword />} /><Route path="/invite/:token" element={<Invite />} />

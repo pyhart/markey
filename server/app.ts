@@ -4,20 +4,21 @@ import { secureHeaders } from "hono/secure-headers";
 import { bodyLimit } from "hono/body-limit";
 import { auth } from "./auth.ts";
 import { cors } from "hono/cors";
-import { env, split } from "./env.ts";
+import { env, origins, split } from "./env.ts";
 import { ip } from "./lib/http.ts";
 import { ApiError } from "./lib/net.ts";
 import { modules, publicModules } from "./modules/index.ts";
 
 export const app = new Hono();
 // Only used when the website lives on another host than this server.
-if (split) app.use("/api/*", async (c, next) => (c.req.path.startsWith("/api/v1") ? next() : cors({ origin: env.APP_URL, credentials: true, allowHeaders: ["content-type", "x-workspace-id"], allowMethods: ["GET", "POST", "PUT", "PATCH", "DELETE"], maxAge: 600 })(c, next)));
-app.use("/api/*", secureHeaders({ crossOriginResourcePolicy: split ? "cross-origin" : "same-origin" }));
+app.use("/api/*", async (c, next) => (!split || c.req.path.startsWith("/api/v1") ? next() : cors({ origin: env.APP_URL, credentials: true, allowHeaders: ["content-type", "x-workspace-id"], allowMethods: ["GET", "POST", "PUT", "PATCH", "DELETE"], maxAge: 600 })(c, next)));
+const headers = { split: secureHeaders({ crossOriginResourcePolicy: "cross-origin" }), one: secureHeaders({ crossOriginResourcePolicy: "same-origin" }) };
+app.use("/api/*", (c, next) => (split ? headers.split : headers.one)(c, next));
 app.use("*", bodyLimit({ maxSize: 110 * 1024 * 1024 }));
 // Cookie requests that change something must come from our own page.
 app.use("/api/*", async (c, next) => {
   const o = c.req.header("origin");
-  if (!["GET", "HEAD", "OPTIONS"].includes(c.req.method) && c.req.header("cookie") && o && o !== env.APP_URL && o !== env.API_URL) return c.json({ error: "Request from another site was refused" }, 403);
+  if (!["GET", "HEAD", "OPTIONS"].includes(c.req.method) && c.req.header("cookie") && o && !origins().includes(o)) return c.json({ error: "Request from another site was refused" }, 403);
   await next();
 });
 app.on(["GET", "POST"], "/api/auth/*", (c) => { const h = new Headers(c.req.raw.headers); h.set("x-client-ip", ip(c) ?? "127.0.0.1"); return auth.handler(new Request(c.req.raw, { headers: h })); });

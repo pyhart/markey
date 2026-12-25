@@ -12,7 +12,7 @@ One Node server, one Postgres database, one web app. Every module shares the sam
 | Doors for other software | `server/modules/open.ts` | API, webhooks for programs, OpenAPI, documentation page, MCP server, sign-in for AI apps. All run the actions in `server/lib/tools.ts` |
 | The owner | `server/lib/platform.ts`, `server/modules/platform.ts` | Setup code, email, payments, one developer app for each network |
 | One-click sign-in | `server/lib/signin.ts` | Bluesky and Mastodon register this server by themselves. Telegram works through the bot of the platform |
-| Start and hosting | `scripts/up.mjs`, `scripts/website.mjs`, `deploy`, `Dockerfile` | See the [hosting guide](HOSTING.md) |
+| Start and hosting | `scripts/up.mjs`, `scripts/website.mjs`, `web/cloudflare.js`, `deploy`, `Dockerfile` | See the [hosting guide](HOSTING.md) |
 | Ready-made links | `integrations` | Zapier app and WordPress plugin |
 | Background work | `server/lib/jobs.ts` | pg-boss and short loops in the same process: publishing, sending, automations, agents, audits |
 | Connectors | `server/lib/providers.ts`, `publishers.ts`, `ads.ts`, `runner.ts` | Built-in providers, plus Activepieces pieces that run in a separate child process |

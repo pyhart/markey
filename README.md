@@ -57,7 +57,9 @@ npm run setup:prod -- marketing.example.com
 docker compose --env-file .env.prod -f compose.prod.yml up -d --build
 ```
 
-[The hosting guide](docs/HOSTING.md) explains every way, step by step: Docker, a plain VPS, cPanel, Render, a phone with Termux, and the website on one host with the server on another.
+**The website can live on Cloudflare Pages for free.** Ours is at https://tugger.pages.dev. You enter the address of your server on the website itself, and set up everything else on its Platform page.
+
+[The hosting guide](docs/HOSTING.md) explains every way, step by step: Docker, a plain VPS, a free server, Cloudflare Pages, cPanel, Render, and a phone with Termux.
 
 ## Guides
 

@@ -1,7 +1,7 @@
 // Settings of whoever runs the platform: owner, mail, payments, developer apps. The database wins over .env.
 import { readFileSync } from "node:fs";
 import { randomBytes } from "node:crypto";
-import { env } from "../env.ts";
+import { env, setSite, site } from "../env.ts";
 import { owner } from "../db/client.ts";
 import { openPlatform, sealPlatform } from "./vault.ts";
 
@@ -14,7 +14,7 @@ export async function loadPlatform() {
   const next: Record<string, any> = {};
   for (const r of await owner`select key, value from platform_settings`) next[r.key] = openPlatform(r.key, r.value);
   if (JSON.stringify(next) !== JSON.stringify(all)) version++;
-  all = next;
+  all = next; if (all.site?.url !== site?.url || all.site?.key !== site?.key) setSite(all.site ?? null);
 }
 export const saveSetting = async (key: string, value: any) => {
   if (value === null) await owner`delete from platform_settings where key = ${key}`;

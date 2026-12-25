@@ -7,6 +7,8 @@
 | [1. Docker on a VPS](#1-docker-on-a-vps) | Most people | Easy | Yes |
 | [2. VPS without Docker](#2-vps-without-docker) | You already have a server | Medium | Yes |
 | [3. Website and server apart](#3-website-on-one-host-server-on-another) | The website on cPanel, Vercel, Netlify or Cloudflare | Medium | Yes |
+| [Website on Cloudflare Pages](#website-on-cloudflare-pages) | A free website that finds its server by itself | Easy | Yes, with a server from another row |
+| [A free server at Oracle](#a-free-server-at-oracle) | No monthly cost | Medium | Yes, but read the limits there |
 | [4. Render and similar](#4-render-and-similar-services) | No server care | Easy | Yes |
 | [5. All on cPanel](#5-everything-on-cpanel) | Small tests only | Medium | No, see the list there |
 | [Your own computer](#your-own-computer) | Trying it out, or one person | Very easy | Networks that need https need a tunnel |
@@ -109,6 +111,8 @@ These commands are for Ubuntu.
 
 The website can live on cPanel, Vercel, Netlify, Cloudflare Pages, GitHub Pages or any host for plain files. The server runs on a VPS or on Render.
 
+On Cloudflare Pages there is an easier way, see [below](#website-on-cloudflare-pages).
+
 **Use one domain for both**, such as `app.example.com` for the website and `api.example.com` for the server. Some browsers block the sign-in when the two domains have nothing in common.
 
 ### The server
@@ -139,13 +143,88 @@ API_URL=https://api.example.com
 
 2. Upload everything **inside** the new folder `dist-website`:
    - **cPanel:** File Manager, open the folder of the domain, Upload. Turn on "Show hidden files" and check that `.htaccess` is there too.
-   - **Netlify or Cloudflare Pages:** drag the folder onto the page for a new site.
+   - **Netlify:** drag the folder onto the page for a new site.
    - **Vercel:** run `npx vercel deploy --prod` inside the folder.
 3. Open `https://app.example.com`.
 
 Did the server move? Change its address in `config.js` on the website. You do not need to build again.
 
 Links for your customers, such as forms, short links and pages, use the server's address.
+
+## Website on Cloudflare Pages
+
+Cloudflare Pages shows the website for free. It hands all other requests to your server. Visitors only see one address, so the sign-in works in every browser. You choose the server on the website itself, and you can change it at any time without building again.
+
+Cloudflare Pages cannot run the server. The server needs a program that is always on and a PostgreSQL database.
+
+### Make the website
+
+You need a free Cloudflare account. Choose a name, such as `my-markey`. If somebody has the name already, Cloudflare adds letters to it.
+
+```sh
+npm ci
+npm run website
+npx wrangler login
+npx wrangler pages project create my-markey --production-branch main
+npx wrangler pages deploy dist-website --project-name my-markey --branch main
+```
+
+Then open the project in the Cloudflare dashboard and go to **Settings**:
+
+1. Under **Bindings**, add a **KV namespace**. Make a new one. The variable name must be `SITE`.
+2. Under **Variables and Secrets**, add a **secret** with the name `SITE_KEY`. Make up a long password of at least 16 characters. It stops strangers from connecting your website to their server.
+3. Run the last command again, so the settings are used.
+
+### Connect the server
+
+1. Start a server with any other way in this guide. It needs an https address.
+2. Open your website. It asks for three things:
+   - **Server address**, such as `https://server.example.com`
+   - **Setup code**, which the server prints when it starts
+   - **Site key**, the `SITE_KEY` from above
+3. Create your account and enter the setup code on the Platform page. You are now the owner. Set up networks, email and payments there.
+
+The server now uses the address of your website everywhere, also as the return address for the networks. Leave `APP_URL` as it is.
+
+- **The server moved?** Open `/connect-server` on the website and enter the new address and the site key.
+- **The platform has an owner already?** Open the server at its own address. Under **Platform, General**, click **Make a connection code** and use it instead of the setup code.
+
+### Publish by itself after each push to GitHub
+
+This repository has the steps for it. In your copy on GitHub, open **Settings, Secrets and variables, Actions** and add:
+
+| Kind | Name | Value |
+|---|---|---|
+| Variable | `CLOUDFLARE_PROJECT` | The name of your Pages project |
+| Variable | `CLOUDFLARE_ACCOUNT_ID` | In the Cloudflare dashboard, on the page of your account |
+| Secret | `CLOUDFLARE_API_TOKEN` | A token from [your Cloudflare profile](https://dash.cloudflare.com/profile/api-tokens) with the permission **Account, Cloudflare Pages, Edit** |
+
+Each push to `main` is tested first. Only when all tests pass, the website is published.
+
+## A free server at Oracle
+
+Oracle gives away a small server that is big enough for this platform: 2 processors, 12 GB of memory and 200 GB of disk ([Oracle's own list](https://docs.oracle.com/en-us/iaas/Content/FreeTier/freetier_topic-Always_Free_Resources.htm)). **We have not tried this on a real Oracle server yet.** Our tests build the program for this kind of processor.
+
+Know the limits first:
+
+- **Oracle may take back a server that does too little.** That is when processor, network and memory all stay under 20% for 7 days. A small platform can fall under this rule. Make backups and keep them somewhere else.
+- Oracle can change the free offer at any time.
+- For real customers, a small paid server is safer.
+
+Steps:
+
+1. Make an account at [oracle.com/cloud/free](https://www.oracle.com/cloud/free/).
+2. Create an instance. Image: **Ubuntu**. Shape: **Ampere, VM.Standard.A1.Flex**, with 1 processor and 6 GB of memory. Save the SSH key it gives you.
+3. In the network of the instance, open its **Security List** and add ingress rules for TCP ports **80** and **443** from `0.0.0.0/0`.
+4. Connect with SSH. Ubuntu at Oracle has its own firewall, so open the ports there as well:
+
+   ```sh
+   sudo iptables -I INPUT 1 -p tcp -m multiport --dports 80,443 -j ACCEPT
+   sudo netfilter-persistent save
+   ```
+
+5. Follow [way 1](#1-docker-on-a-vps). Do you have no domain? Then use the address of the server with dashes and `.sslip.io` behind it. For `203.0.113.7` that is `203-0-113-7.sslip.io`. It costs nothing and works with https.
+6. Connect it to your [website on Cloudflare Pages](#connect-the-server) if you have one.
 
 ## 4. Render and similar services
 
@@ -215,6 +294,14 @@ Instagram, Facebook and TikTok need https. A tunnel gives your computer a public
 1. Make a tunnel that sends `marketing.example.com` to `http://localhost:5191`.
 2. In `.env`, set `APP_URL=https://marketing.example.com`.
 3. Start the platform again.
+
+**No domain?** With a [website on Cloudflare Pages](#website-on-cloudflare-pages) you do not need one. Install `cloudflared` and run this next to the platform:
+
+```sh
+cloudflared tunnel --url http://localhost:5191
+```
+
+It shows an address that ends in `trycloudflare.com`. Enter that address on your website as the server address. This is for trying things out: the address changes each time, so enter it again after each start. Answers of the assistant arrive in one piece.
 
 ## Termux on an Android phone
 

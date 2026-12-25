@@ -6,7 +6,7 @@ import { cors } from "hono/cors";
 import { z } from "zod";
 import { EVENTS } from "../../shared/automation.ts";
 import { inWorkspace, owner } from "../db/client.ts";
-import { env, serverUrl } from "../env.ts";
+import { env, onAddress, serverUrl } from "../env.ts";
 import { type Env, audit, body, db, fail, found, id, need, requireUser, requireWorkspace, uuid, workspaceAccess } from "../lib/http.ts";
 import { allow, clientIp } from "../lib/limit.ts";
 import { api, said } from "../lib/net.ts";
@@ -75,7 +75,8 @@ function docs() {
 
 // ---- MCP. Clients of the 2026 version carry their version in every request, older ones say hello first. Both work, and nothing is remembered between calls.
 const NEW = "2026-07-28", OLD = ["2025-11-25", "2025-06-18", "2025-03-26"], META = "io.modelcontextprotocol/";
-const mcpUrl = `${serverUrl}/mcp`, resource = `${serverUrl}/.well-known/oauth-protected-resource/mcp`;
+let mcpUrl = "", resource = "";
+onAddress(() => { mcpUrl = `${serverUrl}/mcp`; resource = `${serverUrl}/.well-known/oauth-protected-resource/mcp`; });
 const describe = (t: Tool) => { const s = toolSchema(t); return { name: t.name, title: t.label, description: t.about, inputSchema: { type: "object", ...s }, annotations: { title: t.label, readOnlyHint: t.risk === "read", destructiveHint: t.risk === "send", idempotentHint: t.risk === "read", openWorldHint: t.risk === "send" } }; };
 class Rpc extends Error { code: number; http: number; data?: any; constructor(code: number, message: string, http = 200, data?: any) { super(message); this.code = code; this.http = http; this.data = data; } }
 async function answer(m: any, c: Context<Env>) {

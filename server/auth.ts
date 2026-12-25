@@ -2,13 +2,15 @@ import { betterAuth } from "better-auth";
 import { getMigrations } from "better-auth/db/migration";
 import { twoFactor } from "better-auth/plugins";
 import pg from "pg";
-import { APP_NAME, env, pgUrl, serverUrl, split } from "./env.ts";
+import { APP_NAME, env, onAddress, origins, pgUrl, serverUrl, split } from "./env.ts";
 import { owner } from "./db/client.ts";
 import { signupMode } from "./lib/platform.ts";
 import { APIError } from "better-auth/api";
 import { systemMail } from "./lib/mail.ts";
 
 const pool = new pg.Pool({ connectionString: pgUrl, options: "-c search_path=auth", max: 5 });
+// A database that restarts must not take the whole server down. The next question opens a new connection.
+pool.on("error", (e) => console.error("[auth]", e.message));
 const tail = (u: string) => new URL(u).hostname.split(".").slice(-2).join(".");
 function sameSite() { return tail(env.APP_URL) === tail(env.API_URL) && !/^(com|co|org|net|gov|ac)\.\w\w$|(vercel|netlify|pages|workers|onrender|railway|fly|herokuapp|github)\./.test(tail(env.APP_URL)); }
 /** The first person may always join, because someone has to own the platform. */
@@ -19,9 +21,9 @@ async function mayJoin(email: string) {
 }
 /** Someone can still sign up while email is not set up yet. */
 const mailError = (e: any) => console.error("[mail]", e.message);
-const options = {
+const options = () => ({
   appName: APP_NAME, database: pool, secret: env.AUTH_SECRET, baseURL: serverUrl, basePath: "/api/auth",
-  trustedOrigins: [env.APP_URL, env.API_URL],
+  trustedOrigins: origins(),
   emailAndPassword: {
     enabled: true, minPasswordLength: 10,
     sendResetPassword: async ({ user, url }: any) => { await systemMail(user.email, "Reset your password", ["Use the button below to choose a new password. The link works for one hour."], { label: "Choose a new password", url }).catch(mailError); },
@@ -39,11 +41,13 @@ const options = {
   },
   databaseHooks: { user: { create: { before: async (user: any) => { await mayJoin(user.email); return { data: user }; } } } },
   plugins: [twoFactor({ issuer: APP_NAME })],
-} as const;
-export const auth = betterAuth(options as any);
+}) as const;
+const make = () => betterAuth(options() as any);
+export let auth: ReturnType<typeof make>;
+onAddress(() => { auth = make(); });
 export async function migrateAuth() {
   await pool.query("create schema if not exists auth");
-  const { runMigrations } = await getMigrations(options as any);
+  const { runMigrations } = await getMigrations(options() as any);
   await runMigrations();
 }
 export const closeAuth = () => pool.end();

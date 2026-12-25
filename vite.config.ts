@@ -2,11 +2,12 @@ import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { fileURLToPath } from "node:url";
 import { defineConfig } from "vite";
+import { SERVER_FILES, SERVER_FOLDERS } from "./shared/paths.mjs";
 
 const here = (p: string) => fileURLToPath(new URL(p, import.meta.url));
 const api = `http://localhost:${process.env.API_PORT ?? 5191}`;
-/** Public addresses the server answers. Matched as whole path parts so app pages such as /social and /forms stay with the interface. */
-const server = ["^/api/", "^/oauth/", "^/hooks/", "^/a\\.js", "^/health", "^/mcp", "^/\\.well-known/", ...["t", "u", "m", "w", "a", "f", "s", "b", "p", "buy", "bio", "join", "win", "review", "wall"].map((x) => `^/${x}/`)];
+/** Matched as whole path parts so app pages such as /social and /forms stay with the interface. */
+const server = [...SERVER_FILES.map((x) => `^${x.replaceAll(".", "\\.")}`), ...SERVER_FOLDERS.map((x) => `^/${x.replaceAll(".", "\\.")}/`)];
 export default defineConfig({
   plugins: [react(), tailwindcss()],
   publicDir: "web/public",

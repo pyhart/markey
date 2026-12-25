@@ -1,9 +1,10 @@
 // A polite site audit: one request at a time, robots.txt obeyed, own name in the user agent.
 import * as cheerio from "cheerio";
 import robotsParser from "robots-parser";
-import { publicUrl } from "../env.ts";
+import { onAddress, publicUrl } from "../env.ts";
 import { safeFetch, readable } from "./net.ts";
-export const BOT = `MarketingPlatformAudit/1.0 (+${publicUrl})`;
+export let BOT = "";
+onAddress(() => { BOT = `MarketingPlatformAudit/1.0 (+${publicUrl})`; });
 export type Issue = { check: string; url: string; detail?: string }; export type PageFacts = { url: string; status: number; ms: number; size: number; title: string; description: string; h1: number; words: number; depth: number; noindex: boolean; links: string[]; external: string[]; images: number; canonical: string | null };
 /** weight 3 stops people or search engines, 2 costs traffic, 1 is worth tidying. */
 export const CHECKS: Record<string, { label: string; weight: number; fix: string }> = {

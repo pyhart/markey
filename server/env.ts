@@ -38,6 +38,18 @@ env.DATABASE_OWNER_URL = dbUrl(env.DATABASE_OWNER_URL); env.DATABASE_APP_URL = d
 export const pgUrl = (() => { const x = new URL(env.DATABASE_OWNER_URL); if (x.searchParams.has("sslmode")) x.searchParams.set("uselibpqcompat", "true"); return x.href; })();
 export const APP_NAME = env.APP_NAME;
 /** The website and the server can live on two hosts. On one host the website's address serves both. */
-export const split = new URL(env.API_URL).hostname !== new URL(env.APP_URL).hostname;
-export const serverUrl = split ? env.API_URL : env.APP_URL;
-export const publicUrl = slash(env.PUBLIC_URL ?? serverUrl);
+export let split = false, serverUrl = "", publicUrl = "";
+/** A website somewhere else that hands its visitors to this server, such as one on Cloudflare Pages. Then its address is the only one people see. */
+export type Site = { url: string; key: string };
+export let site: Site | null = null;
+const own = { app: env.APP_URL, api: env.API_URL }, after: (() => void)[] = [];
+/** Runs now, and again whenever the address changes. */
+export const onAddress = (fn: () => void) => { after.push(fn); fn(); };
+export function setSite(s: Site | null) {
+  site = s; env.APP_URL = s?.url ?? own.app; env.API_URL = s?.url ?? own.api;
+  split = new URL(env.API_URL).hostname !== new URL(env.APP_URL).hostname; serverUrl = split ? env.API_URL : env.APP_URL; publicUrl = s?.url ?? slash(env.PUBLIC_URL ?? serverUrl);
+  for (const f of after) f();
+}
+setSite(null);
+/** Pages that may use the session. The server's own address keeps working next to the website. */
+export const origins = () => [...new Set([env.APP_URL, env.API_URL, own.app, own.api])];

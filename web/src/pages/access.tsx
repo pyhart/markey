@@ -13,6 +13,14 @@ const auth = (path: string, d: any) => post(`/auth${path}`, d), here = (p: strin
 const Form = ({ children, onSubmit }: { children: ReactNode; onSubmit: () => void }) => <form className="grid gap-3.5" onSubmit={(e) => { e.preventDefault(); onSubmit(); }}>{children}</form>;
 const A = (p: any) => <Link className="font-medium text-brand hover:underline" {...p} />;
 
+/** Only on a website that is hosted apart from the server and hands requests on, see web/cloudflare.js. */
+export function ConnectServer() {
+  const [v, set] = useState({ server: "", code: "", site_key: "" }), [wait, setWait] = useState(false);
+  const go = useMutation({ mutationFn: async () => {
+    const r = await fetch("/_site", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(v) }), d = await r.json().catch(() => null); if (!d || r.status === 404) throw new Error("This website shares one address with its server, so there is nothing to connect."); if (!r.ok) throw new Error(d.error ?? "That did not work."); return d;
+  }, onSuccess: async (d: any) => { setWait(true); for (let i = 0; i < 45; i++) { if (await api("/about").then(() => true, () => false)) break; await new Promise((f) => setTimeout(f, 2000)); } location.href = d.claimed ? "/" : "/sign-up?next=/platform"; } });
+  return <Frame title="Connect your server"><Form onSubmit={() => go.mutate()}>{go.error && <Fail error={go.error as Error} />}<Field label="Server address"><Input required autoFocus autoComplete="off" inputMode="url" placeholder="https://server.example.com" value={v.server} onText={(server) => set({ ...v, server })} /></Field><Field label="Setup code" hint="The server prints it when it starts. If the platform has an owner, make a code under Platform, General."><Input autoComplete="off" value={v.code} onText={(code) => set({ ...v, code })} /></Field><Field label="Site key" hint="The SITE_KEY of this website in Cloudflare"><Input required type="password" autoComplete="off" value={v.site_key} onText={(site_key) => set({ ...v, site_key })} /></Field><Btn type="submit" kind="main" busy={go.isPending || wait}>Connect</Btn></Form></Frame>;
+}
 export function SignIn() {
   const [q] = useSearchParams(), [email, setE] = useState(q.get("email") ?? ""), [password, setP] = useState(""), [code, setC] = useState<string | null>(null), done = () => qc.invalidateQueries({ queryKey: ["session"] });
   const go = useMutation({ mutationFn: () => auth("/sign-in/email", { email, password }), onSuccess: (r: any) => (r.twoFactorRedirect ? setC("") : done()) }), two = useMutation({ mutationFn: () => auth(code!.replace(/\s/g, "").length > 6 ? "/two-factor/verify-backup-code" : "/two-factor/verify-totp", { code: code!.replace(/\s/g, "") }), onSuccess: done });

@@ -3,7 +3,7 @@ import { Hono } from "hono";
 import type { Context } from "hono";
 import { z } from "zod";
 import { owner } from "../db/client.ts";
-import { env, publicUrl } from "../env.ts";
+import { env, publicUrl, site } from "../env.ts";
 import { appKey } from "../lib/connections.ts";
 import { type Env, body, fail, found, requireUser } from "../lib/http.ts";
 import { allow, clientIp } from "../lib/limit.ts";
@@ -12,7 +12,7 @@ import { ApiError } from "../lib/net.ts";
 import { appName, claimed, falKey, isOwner, loadPlatform, type Mail, platformApp, saveSetting, setting, setupCode, signupMode, stripeKey, telegramBot } from "../lib/platform.ts";
 import { PROVIDERS } from "../lib/providers.ts";
 import { checkBot, REDIRECT } from "../lib/signin.ts";
-import { safeEqual } from "../lib/vault.ts";
+import { safeEqual, token } from "../lib/vault.ts";
 import { piece } from "./connections.ts";
 import { verifyToken } from "./inbox.ts";
 
@@ -34,13 +34,16 @@ export const platform = new Hono<Env>().use(requireUser)
   .get("/", async (c) => {
     await loadPlatform(); if (!isOwner(c.get("user") as any)) return c.json({ owner: false, claimed: claimed(), brand: { name: appName() } });
     const m = setting<Mail>("mail"), [n] = await owner`select (select count(*) from auth."user")::int as people, (select count(*) from workspaces where deleted_at is null)::int as workspaces`;
-    return c.json({ owner: true, claimed: true, brand: { name: appName() }, signup: signupMode(), mail: m ? { ...m, pass: undefined, saved: !!m.pass } : null, mail_env: !m && !/127\.0\.0\.1|localhost/.test(env.SYSTEM_SMTP_URL), pay: { stripe: !!stripeKey(), stripe_test: !!stripeKey()?.includes("_test_"), fal: !!falKey() }, apps: apps(), telegram: telegramBot()?.username ?? null, address: publicUrl, open: /^https:/.test(publicUrl), ...n });
+    return c.json({ owner: true, claimed: true, brand: { name: appName() }, signup: signupMode(), mail: m ? { ...m, pass: undefined, saved: !!m.pass } : null, mail_env: !m && !/127\.0\.0\.1|localhost/.test(env.SYSTEM_SMTP_URL), pay: { stripe: !!stripeKey(), stripe_test: !!stripeKey()?.includes("_test_"), fal: !!falKey() }, apps: apps(), telegram: telegramBot()?.username ?? null, address: publicUrl, site: site?.url ?? null, open: /^https:/.test(publicUrl), ...n });
   })
   .post("/claim", async (c) => {
     if (!allow(`claim:${clientIp(c)}`, 8, 900_000)) fail(429, "Too many tries. Wait 15 minutes."); await loadPlatform(); if (claimed()) fail(409, "This platform already has an owner");
     const b = await body(c, z.object({ code: z.string().trim() })); if (!safeEqual(b.code, setupCode)) fail(403, "That code is not right. It is printed in the server log.");
     await saveSetting("owners", [c.get("user").id]); return c.json({ ok: true });
   })
+  // For a website on another address, such as Cloudflare Pages. The code works once, for one hour.
+  .post("/site/code", async (c) => { mine(c); const code = token(9); await saveSetting("site_code", { code, until: Date.now() + 3_600_000 }); return c.json({ code }); })
+  .delete("/site", async (c) => { mine(c); await saveSetting("site", null); return c.json({ ok: true }); })
   .put("/brand", async (c) => { mine(c); await saveSetting("brand", await body(c, z.object({ name: z.string().trim().min(1).max(60) }))); return c.json({ ok: true }); })
   .put("/signup", async (c) => { mine(c); await saveSetting("signup", await body(c, z.object({ mode: z.enum(["open", "invite", "closed"]) }))); return c.json({ ok: true }); })
   .put("/mail", async (c) => { mine(c); await saveSetting("mail", fill(await body(c, mailBody))); return c.json({ ok: true }); })
@@ -62,5 +65,13 @@ export const platform = new Hono<Env>().use(requireUser)
     await saveSetting(`app:${a.key}`, { client_id: b.client_id, client_secret: secret, extra: keep }); return c.json({ ok: true });
   })
   .delete("/apps/:key", async (c) => { mine(c); const k = c.req.param("key"); if (k !== "telegram" && !k.startsWith("piece:")) found(apps().find((x) => x.key === k), "App"); await saveSetting(k === "telegram" ? "telegram" : `app:${k}`, null); return c.json({ ok: true }); });
+/** A website asks to hand its visitors to this server. It needs the setup code, a code from the owner, or its own old key when only the server moved. */
+export const siteLink = new Hono().post("/", async (c) => {
+  if (!allow(`site:${clientIp(c)}`, 10, 900_000)) fail(429, "Too many tries. Wait 15 minutes."); await loadPlatform();
+  const b = await body(c, z.object({ url: z.string().url().refine((u) => new URL(u).origin === u && (/^https:/.test(u) || /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(u)), "must start with https"), key: z.string().min(32).max(200), code: z.string().max(200).default(""), old: z.string().max(200).default("") })), once = setting<{ code: string; until: number }>("site_code");
+  const fits = (site && b.old && b.url === site.url && safeEqual(b.old, site.key)) || (b.code && ((!claimed() && safeEqual(b.code, setupCode)) || (once && once.until > Date.now() && safeEqual(b.code, once.code))));
+  if (!fits) fail(403, claimed() ? "That code is not right. The owner makes one on the Platform page of the server, under General." : "That code is not right. The server prints it when it starts.");
+  await saveSetting("site", { url: b.url, key: b.key }); if (once) await saveSetting("site_code", null); return c.json({ connected: true, claimed: claimed() });
+});
 /** What the sign-in screens may know before anyone signs in. */
 export const about = new Hono().get("/", async (c) => c.json({ name: appName(), signup: signupMode() }));
