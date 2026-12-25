@@ -160,7 +160,22 @@ Cloudflare Pages cannot run the server. The server needs a program that is alway
 
 ### Make the website
 
-You need a free Cloudflare account. Choose a name, such as `my-markey`. If somebody has the name already, Cloudflare adds letters to it.
+You need a free Cloudflare account and your own copy (fork) of this repository on GitHub.
+
+1. In the Cloudflare dashboard, open **Workers & Pages** and create a **Pages** project from a GitHub repository. Choose your copy.
+2. Fill in:
+
+   | Field | Value |
+   |---|---|
+   | Project name | Your choice, such as `my-markey`. The page shows the address you will get. If somebody has the name already, Cloudflare adds letters to it |
+   | Production branch | `main` |
+   | Build command | `npm run website` |
+   | Build output directory | `dist-website` |
+   | Environment variable | `NODE_VERSION` with the value `22.20.0` |
+
+3. Click **Save and Deploy**. From now on, each push to `main` updates the website by itself.
+
+**Without GitHub** you can send the files from your own computer:
 
 ```sh
 npm ci
@@ -170,11 +185,11 @@ npx wrangler pages project create my-markey --production-branch main
 npx wrangler pages deploy dist-website --project-name my-markey --branch main
 ```
 
-Then open the project in the Cloudflare dashboard and go to **Settings**:
+Both ways need two settings. Open the project in the Cloudflare dashboard and go to **Settings**:
 
 1. Under **Bindings**, add a **KV namespace**. Make a new one. The variable name must be `SITE`.
 2. Under **Variables and Secrets**, add a **secret** with the name `SITE_KEY`. Make up a long password of at least 16 characters. It stops strangers from connecting your website to their server.
-3. Run the last command again, so the settings are used.
+3. Publish once more, so the settings are used. Under **Deployments**, choose **Retry deployment**. Without GitHub, run the last command again.
 
 ### Connect the server
 
@@ -190,9 +205,9 @@ The server now uses the address of your website everywhere, also as the return a
 - **The server moved?** Open `/connect-server` on the website and enter the new address and the site key.
 - **The platform has an owner already?** Open the server at its own address. Under **Platform, General**, click **Make a connection code** and use it instead of the setup code.
 
-### Publish by itself after each push to GitHub
+### Publish only after all tests pass
 
-This repository has the steps for it. In your copy on GitHub, open **Settings, Secrets and variables, Actions** and add:
+You only need this when you did not connect GitHub in Cloudflare. This repository can publish the website itself. In your copy on GitHub, open **Settings, Secrets and variables, Actions** and add:
 
 | Kind | Name | Value |
 |---|---|---|
