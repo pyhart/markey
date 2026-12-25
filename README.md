@@ -90,6 +90,11 @@ The platform itself needs only a server and a database. These services set their
 - **Workspace:** one company or one client. Workspaces never see each other.
 - **Developer app:** a free registration with a network such as TikTok. It gives you a client ID and a secret.
 
-## Licences of other projects
+## Licence
 
-See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+Markey is free software under the [GNU AGPL, version 3](LICENSE). In short:
+
+- You may use it, also for your business, and change it.
+- If you change it and let other people use it, also only over the internet, you must offer them your changed code under the same licence.
+
+The licence text is what counts, not this summary. Parts from other projects keep their own licences. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

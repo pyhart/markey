@@ -48,3 +48,7 @@ Tests use their own database. They never touch your data and never call a real n
 ## Add an action for the API, Zapier and AI apps
 
 Add one entry to `TOOLS` in `server/lib/tools.ts`. The API, its documentation and the MCP server pick it up by themselves.
+
+## Licence of your work
+
+What you add is published under the same licence as the project, the [GNU AGPL, version 3](LICENSE).

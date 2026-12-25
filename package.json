@@ -83,5 +83,6 @@
     "typescript": "^7.1.2",
     "vite": "^8.4.6"
   },
-  "description": "Open marketing platform: social posts, email, inbox, customers, videos, automations and results in one place."
+  "description": "Open marketing platform: social posts, email, inbox, customers, videos, automations and results in one place.",
+  "license": "AGPL-3.0-only"
 }
