@@ -8,12 +8,13 @@ import { closeDb } from "./db/client.ts";
 import { migrate } from "./db/migrate.ts";
 import { env, split } from "./env.ts";
 import { closeMcp } from "./lib/agent.ts";
+import { watchErrors } from "./lib/log.ts";
 import { closeMailers } from "./lib/mailer.ts";
 import { startPlatform } from "./lib/platform.ts";
 import { startTunnel, stopTunnel } from "./lib/tunnel.ts";
 import { startJobs, stopJobs } from "./lib/jobs.ts";
 
-await migrate(); await migrateAuth(); await startPlatform(); await startJobs();
+await migrate(); await migrateAuth(); watchErrors(); await startPlatform(); await startJobs();
 if (existsSync("dist")) {
   const other = split ? ` ${env.API_URL}` : "";
   app.use("/assets/*", compress(), serveStatic({ root: "dist", onFound: (_, c) => { c.header("Cache-Control", "public, max-age=31536000, immutable"); } }));

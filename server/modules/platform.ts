@@ -7,6 +7,7 @@ import { env, publicUrl, site } from "../env.ts";
 import { appKey } from "../lib/connections.ts";
 import { type Env, body, fail, found, requireUser } from "../lib/http.ts";
 import { allow, clientIp } from "../lib/limit.ts";
+import { note } from "../lib/log.ts";
 import { mailFrom, mailTransport, systemMail } from "../lib/mail.ts";
 import { ApiError } from "../lib/net.ts";
 import { appName, claimed, falKey, isOwner, loadPlatform, type Mail, platformApp, saveSetting, setting, setupCode, signupMode, stripeKey, telegramBot } from "../lib/platform.ts";
@@ -30,7 +31,10 @@ const mailBody = z.object({ host: z.string().trim().min(1).max(200).regex(/^[\w.
 /** A saved password is never sent to the browser. Leaving the field empty keeps it, but only for the same server and login. */
 const fill = (b: z.infer<typeof mailBody>): Mail => { const old = setting<Mail>("mail"); if (b.pass) return b as Mail; if (old?.pass && old.host === b.host && (old.user ?? "") === b.user) return { ...b, pass: old.pass }; if (b.user) fail(422, "Enter the password"); return b; };
 
-export const platform = new Hono<Env>().use(requireUser)
+const CHANGED: [RegExp, string][] = [[/claim$/, "platform.claimed"], [/site\/code$/, "website.code"], [/site$/, "website.disconnected"], [/brand$/, "name.changed"], [/signup$/, "signup.changed"], [/mail$/, "email.changed"], [/pay$/, "payments.changed"], [/apps\//, "network.changed"]];
+export const platform = new Hono<Env>().use(requireUser).use(async (c, next) => {
+  await next(); if (c.req.method === "GET" || !c.res.ok) return; const [, action] = CHANGED.find(([re]) => re.test(c.req.path)) ?? []; if (action) await note("owner", action, { user: c.get("user").id, ip: clientIp(c), detail: { ...(action === "network.changed" ? { name: c.req.path.split("/").pop() } : action === "signup.changed" ? { mode: signupMode() } : action === "name.changed" ? { name: appName() } : {}), ...(c.req.method === "DELETE" ? { removed: true } : {}) } });
+})
   .get("/", async (c) => {
     await loadPlatform(); if (!isOwner(c.get("user") as any)) return c.json({ owner: false, claimed: claimed(), brand: { name: appName() } });
     const m = setting<Mail>("mail"), [n] = await owner`select (select count(*) from auth."user")::int as people, (select count(*) from workspaces where deleted_at is null)::int as workspaces`;

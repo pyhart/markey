@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import sharp from "sharp";
 import type { Tx } from "../db/client.ts";
@@ -23,6 +23,8 @@ export async function saveMedia(tx: Tx, buf: Buffer, o: { name: string; by?: str
   const [w] = await tx`select current_setting('app.workspace_id') as id`, key = `${w.id}/${sha.slice(0, 2)}/${sha}.${MEDIA_TYPES[mime]}`; await mkdir(join(DIR, w.id, sha.slice(0, 2)), { recursive: true }); await writeFile(join(DIR, key), buf);
   return (await tx`insert into media (name, mime, size, width, height, sha256, storage_key, public_token, alt, tags, created_by) values (${o.name.slice(0, 200)}, ${mime}, ${buf.length}, ${width}, ${height}, ${sha}, ${key}, ${token(18)}, ${o.alt ?? null}, ${o.tags ?? []}, ${o.by ?? null}) returning *`)[0] as any;
 }
+/** Every file of a workspace, once the workspace itself is gone. */
+export const dropFiles = (ws: string) => rm(join(DIR, ws), { recursive: true, force: true });
 export const mediaPath = (m: { storage_key: string }) => join(DIR, m.storage_key);
 export const mediaBytes = (m: { storage_key: string }) => readFile(mediaPath(m));
 export const mediaUrl = (m: { public_token: string; mime: string }) => `${publicUrl}/m/${m.public_token}.${MEDIA_TYPES[m.mime] ?? "bin"}`;

@@ -24,7 +24,7 @@ export const requireUser: MiddlewareHandler<Env> = async (c, next) => {
 export const requireWorkspace: MiddlewareHandler<Env> = async (c, next) => {
   const bearer = c.req.header("authorization")?.match(/^Bearer (mk_\S+)$/)?.[1];
   if (bearer) {
-    const [k] = await owner`update api_keys set last_used_at = now() where key_hash = ${sha256(bearer)} and revoked_at is null and exists (select 1 from workspaces w where w.id = workspace_id and w.deleted_at is null) returning id, workspace_id, permissions, name, created_by, client_id, (select timezone from workspaces w where w.id = workspace_id) as timezone`;
+    const [k] = await owner`update api_keys set last_used_at = now() where key_hash = ${sha256(bearer)} and revoked_at is null and exists (select 1 from workspaces w where w.id = workspace_id and w.deleted_at is null) and not exists (select 1 from blocked_users b where b.user_id = created_by) returning id, workspace_id, permissions, name, created_by, client_id, (select timezone from workspaces w where w.id = workspace_id) as timezone`;
     if (!k) fail(401, "This API key is not valid");
     if (!allow(`key:${k!.id}`, 300, 60_000)) fail(429, "This key made more than 300 calls in a minute. Wait a moment.");
     c.set("ws", k!.workspace_id); c.set("tz", k!.timezone); const now = k!.client_id ? await workspaceAccess(k!.created_by, k!.workspace_id) : null; if (k!.client_id && !now) fail(401, "The person who allowed this app has left the workspace"); c.set("perms", new Set((k!.permissions as string[]).filter((p) => !now || now.permissions.has(p)))); c.set("actor", { type: "api_key", id: k!.id, name: k!.name }); c.set("user", { id: k!.created_by, name: k!.name, email: "" });

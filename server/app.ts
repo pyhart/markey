@@ -6,6 +6,7 @@ import { auth } from "./auth.ts";
 import { cors } from "hono/cors";
 import { env, origins, split } from "./env.ts";
 import { ip } from "./lib/http.ts";
+import { again } from "./lib/log.ts";
 import { ApiError } from "./lib/net.ts";
 import { modules, publicModules } from "./modules/index.ts";
 
@@ -21,7 +22,7 @@ app.use("/api/*", async (c, next) => {
   if (!["GET", "HEAD", "OPTIONS"].includes(c.req.method) && c.req.header("cookie") && o && !origins().includes(o)) return c.json({ error: "Request from another site was refused" }, 403);
   await next();
 });
-app.on(["GET", "POST"], "/api/auth/*", (c) => { const h = new Headers(c.req.raw.headers); h.set("x-client-ip", ip(c) ?? "127.0.0.1"); return auth.handler(new Request(c.req.raw, { headers: h })); });
+app.on(["GET", "POST"], "/api/auth/*", async (c) => { const h = new Headers(c.req.raw.headers); h.set("x-client-ip", ip(c) ?? "127.0.0.1"); const r = await auth.handler(new Request(c.req.raw, { headers: h })); if (r.status === 401 && c.req.path.endsWith("/sign-in/email")) void again("account", "account.wrong_password", { ip: ip(c) }); return r; });
 for (const [path, m] of publicModules) app.route(path, m as any);
 for (const [path, m] of modules) app.route(`/api${path}`, m as any);
 app.all("/api/*", (c) => c.json({ error: "Not found" }, 404));

@@ -4,11 +4,12 @@ import { z } from "zod";
 import { inWorkspace, owner, type Tx } from "../db/client.ts";
 import { env } from "../env.ts";
 import { falKey, isOwner, stripeKey } from "../lib/platform.ts";
-import { audit, body, can, db, type Env, fail, found, id, notify, requireWorkspace, uuid } from "../lib/http.ts";
+import { type Actor, audit, body, can, db, type Env, fail, found, id, notify, requireWorkspace, uuid } from "../lib/http.ts";
 import { loop } from "../lib/jobs.ts";
 import { type Gate, paid, startPay } from "../lib/gateways.ts";
 import { api } from "../lib/net.ts";
 import { type Prices, PRICES } from "../../shared/video.ts";
+import { note } from "../lib/log.ts";
 import { priceOf, templateOf, TEMPLATES } from "../../shared/templates.ts";
 
 export const getPrices = async (): Promise<Prices> => { const [r] = await owner`select prices from platform_prices where id = 1`; return { ...PRICES, ...(r?.prices ?? {}) }; };
@@ -38,6 +39,8 @@ export async function checkOrder(ws: string, oid: string) {
 export async function creditTick() { if (!stripe()) return; for (const o of await owner`update credit_orders set checked_at = now() where id in (select id from credit_orders where reference is not null and ((status = 'pending' and created_at > now() - interval '25 hours' and (checked_at is null or checked_at < now() - interval '1 minute')) or (status = 'active' and checked_at < now() - interval '1 hour')) order by checked_at nulls first limit 20 for update skip locked) returning id, workspace_id`) await checkOrder(o.workspace_id, o.id).catch((e) => console.error("[credits]", e.message)); }
 loop(60_000, creditTick);
 
+/** A present from the owner of the platform. Both sides can look it up later. */
+export async function gift(ws: string, credits: number, by: Actor) { await inWorkspace(ws, async (tx) => { await tx`insert into credit_lots (source, ref, total) values ('gift', ${`gift-${crypto.randomUUID()}`}, ${credits})`; await audit(tx, by, "credits.given", undefined, { credits }); }); await note("owner", "credits.given", { user: by.id, ws, detail: { credits } }); }
 const isAdmin = (c: any) => c.get("actor").type === "user" && isOwner(c.get("user")), admin = (c: any) => { if (!isAdmin(c)) fail(403, "Only the owner of the platform can do this"); };
 const n = z.number().int().min(0).max(1_000_000);
 export const credits = new Hono<Env>().use(requireWorkspace)
@@ -54,4 +57,4 @@ export const credits = new Hono<Env>().use(requireWorkspace)
   // ---- The owner of the platform
   .get("/admin", async (c) => { admin(c); return c.json({ prices: await getPrices(), service: !!falKey(), pay: !!stripe(), workspaces: await owner`select w.id, w.name, coalesce((select sum(total - used) from credit_lots l where l.workspace_id = w.id and (ends_at is null or ends_at > now())), 0)::int as credits, coalesce((select sum(amount) from credit_uses u where u.workspace_id = w.id and u.status = 'spent' and u.created_at > now() - interval '30 days'), 0)::int as spent, (select count(*) from videos v where v.workspace_id = w.id and v.status = 'done')::int as videos from workspaces w where w.deleted_at is null order by spent desc, w.name limit 200` }); })
   .put("/admin", async (c) => { admin(c); const b = await body(c, z.object({ free: n, currency: z.string().regex(/^[A-Z]{3}$/), packs: z.array(z.object({ id: z.string().min(1).max(20), credits: n.min(1), cents: n.min(50) })).max(8), plans: z.array(z.object({ id: z.string().min(1).max(20), name: z.string().trim().min(1).max(40), credits: n.min(1), cents: n.min(50) })).max(8), templates: z.partialRecord(z.enum(TEMPLATES.map((t) => t.id) as [string, ...string[]]), z.object({ make: n.optional(), unlock: n.optional() })) }).partial()); const all = { ...(await getPrices()), ...b }; await owner`insert into platform_prices (id, prices) values (1, ${owner.json(all as any)}) on conflict (id) do update set prices = excluded.prices, updated_at = now()`; return c.json(all); })
-  .post("/admin/give", async (c) => { admin(c); const b = await body(c, z.object({ workspace_id: uuid, credits: n.min(1).max(100_000) })); found((await owner`select id from workspaces where id = ${b.workspace_id} and deleted_at is null`)[0], "Workspace"); await inWorkspace(b.workspace_id, async (tx) => { await tx`insert into credit_lots (source, ref, total) values ('gift', ${`gift-${crypto.randomUUID()}`}, ${b.credits})`; await audit(tx, c.get("actor"), "credits.given", undefined, { credits: b.credits }); }); return c.json({ ok: true }); });
+  .post("/admin/give", async (c) => { admin(c); const b = await body(c, z.object({ workspace_id: uuid, credits: n.min(1).max(100_000) })); found((await owner`select id from workspaces where id = ${b.workspace_id} and deleted_at is null`)[0], "Workspace"); await gift(b.workspace_id, b.credits, c.get("actor")); return c.json({ ok: true }); });

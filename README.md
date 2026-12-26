@@ -98,6 +98,7 @@ Then create your account, open the **Platform** page and enter the setup code. T
 |---|---|
 | [Hosting](docs/HOSTING.md) | Putting it online, updates and backups |
 | [Connect the networks](docs/NETWORKS.md) | The owner. Set up each network once, then everyone only clicks Connect |
+| [People and logs](docs/OWNER.md) | The owner. Accounts, blocking, credits and what went wrong |
 | [Email](docs/EMAIL.md) | Mail for the platform and mail for campaigns |
 | [API and webhooks](docs/API.md) | Your own code |
 | [AI apps](docs/MCP.md) | Claude, ChatGPT and other MCP apps |

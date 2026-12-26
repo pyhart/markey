@@ -6,6 +6,7 @@ import { APP_NAME, env, onAddress, origins, pgUrl, serverUrl, split } from "./en
 import { owner } from "./db/client.ts";
 import { signupMode } from "./lib/platform.ts";
 import { APIError } from "better-auth/api";
+import { note } from "./lib/log.ts";
 import { systemMail } from "./lib/mail.ts";
 
 const pool = new pg.Pool({ connectionString: pgUrl, options: "-c search_path=auth", max: 5 });
@@ -39,7 +40,13 @@ const options = () => ({
     // On two unrelated domains the browser only sends the session when the cookie allows it.
     ...(split && !sameSite() ? { defaultCookieAttributes: { sameSite: "none", secure: true } } : {}),
   },
-  databaseHooks: { user: { create: { before: async (user: any) => { await mayJoin(user.email); return { data: user }; } } } },
+  databaseHooks: {
+    user: { create: { before: async (user: any) => { await mayJoin(user.email); return { data: user }; }, after: async (user: any) => { await note("account", "account.created", { user: user.id, detail: { email: user.email } }); } } },
+    session: { create: {
+      before: async (s: any) => { if ((await owner`select 1 from blocked_users where user_id = ${s.userId}`).length) throw new APIError("FORBIDDEN", { message: "This account is blocked. Write to the people who run this platform." }); return { data: s }; },
+      after: async (s: any) => { await note("account", "account.signed_in", { user: s.userId, ip: s.ipAddress }); },
+    } },
+  },
   plugins: [twoFactor({ issuer: APP_NAME })],
 }) as const;
 const make = () => betterAuth(options() as any);

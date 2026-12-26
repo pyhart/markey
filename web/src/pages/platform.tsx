@@ -4,12 +4,13 @@ import { api, cx, num, post, useAct, useGet } from "../lib.ts";
 import { Fields } from "../connect.tsx";
 import { Badge, Btn, CopyLine, Field, H, Input, Load, Modal, Note, Num, Page, Pick, Seg, TabBar, Tile, useAsk, useParam } from "../ui.tsx";
 import { Net } from "../bits.tsx";
+import { Logs, People } from "./people.tsx";
 
 const ALL = ["/platform", "/connections/providers", "/connections/pieces", "/credits", "/about"];
 export function Platform() {
   const q = useGet<any>("/platform"), [tab, setTab] = useParam("tab", "apps");
-  return <Page title="Platform"><Load q={q}>{(d) => !d.owner ? (d.claimed ? <Note>Only the person who runs this platform can open this page.</Note> : <Claim />) : <><TabBar value={tab} onChange={setTab} tabs={[{ value: "apps", label: "Networks", count: d.apps.filter((a: any) => a.ready).length + (d.telegram ? 1 : 0) + 2 }, { value: "email", label: "Email" }, { value: "pay", label: "Payments" }, { value: "general", label: "General" }]} />
-    {tab === "email" ? <Mail d={d} /> : tab === "pay" ? <Pay d={d} /> : tab === "general" ? <General d={d} /> : <Apps d={d} />}</>}</Load></Page>;
+  return <Page title="Platform"><Load q={q}>{(d) => !d.owner ? (d.claimed ? <Note>Only the person who runs this platform can open this page.</Note> : <Claim />) : <><TabBar value={tab} onChange={setTab} tabs={[{ value: "apps", label: "Networks", count: d.apps.filter((a: any) => a.ready).length + (d.telegram ? 1 : 0) + 2 }, { value: "email", label: "Email" }, { value: "pay", label: "Payments" }, { value: "people", label: "People", count: d.people }, { value: "logs", label: "Logs" }, { value: "general", label: "General" }]} />
+    {tab === "email" ? <Mail d={d} /> : tab === "pay" ? <Pay d={d} /> : tab === "people" ? <People /> : tab === "logs" ? <Logs /> : tab === "general" ? <General d={d} /> : <Apps d={d} />}</>}</Load></Page>;
 }
 function Claim() {
   const [code, setCode] = useState(""), go = useAct(() => post("/platform/claim", { code }), { refresh: ALL, done: "You run this platform now" });
