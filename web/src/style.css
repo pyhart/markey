@@ -43,6 +43,7 @@
 @layer components {
   .field { @apply w-full rounded-md border border-line2 bg-surface px-3.5 text-base text-ink outline-none transition-colors; border-width: 1.5px; min-height: 2.75rem; }
   .field:focus { border-color: var(--brand); box-shadow: 0 0 0 4px rgba(0, 123, 255, .16); }
+  .field::-ms-reveal { display: none; }
   .field:disabled { @apply bg-sunk text-ink3; }
   .field[aria-invalid="true"] { border-color: var(--bad); }
   textarea.field { @apply py-2.5 leading-relaxed; }

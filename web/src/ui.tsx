@@ -1,5 +1,5 @@
 import { AlertDialog as A, Checkbox as Ck, Dialog as D, DropdownMenu as M, Popover as P, Switch as Sw, Tooltip as T } from "radix-ui";
-import { Check, ChevronRight, LoaderCircle, MoreHorizontal, Search, TriangleAlert, X, type LucideIcon } from "lucide-react";
+import { Check, ChevronRight, Eye, EyeOff, LoaderCircle, MoreHorizontal, Search, TriangleAlert, X, type LucideIcon } from "lucide-react";
 import { createContext, useCallback, useContext, useEffect, useId, useRef, useState, useSyncExternalStore, type ComponentProps, type KeyboardEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Link, useLocation, useSearchParams } from "react-router";
@@ -26,7 +26,14 @@ export function Field({ label, hint, error, children, row, className, aside }: {
     <label className="block min-w-0">{(label || aside) && <span className={cx("block text-sm font-bold text-ink", !row && "mb-1.5", aside && "pr-28")}>{label || "\u00a0"}</span>}{!row && children}{hint && !error && <span className="mt-1 block text-sm text-ink3 [overflow-wrap:anywhere]">{hint}</span>}{error && <span role="alert" className="mt-1.5 flex items-center gap-1.5 text-sm font-bold text-bad"><TriangleAlert size={14} />{error}</span>}</label>{aside && <span className="absolute -top-1.5 right-0">{aside}</span>}{row && children}
   </div>;
 }
-export const Input = ({ className, value, onText, ...p }: Omit<ComponentProps<"input">, "value"> & { value?: any; onText?: (v: string) => void }) => <input className={cx("field", className)} value={value ?? ""} onChange={onText ? (e) => onText(e.target.value) : p.onChange} {...p} />;
+type InputProps = Omit<ComponentProps<"input">, "value"> & { value?: any; onText?: (v: string) => void };
+export const Input = (p: InputProps) => (p.type === "password" ? <Secret {...p} /> : <Plain {...p} />);
+const Plain = ({ className, value, onText, ...p }: InputProps) => <input className={cx("field", className)} value={value ?? ""} onChange={onText ? (e) => onText(e.target.value) : p.onChange} {...p} />;
+/** Passwords and keys: hidden, with an eye to look at what was typed. */
+function Secret({ className, ...p }: InputProps) {
+  const [open, setOpen] = useState(false), I = open ? EyeOff : Eye, label = open ? "Hide" : "Show";
+  return <span className={cx("relative block", className)}><Plain {...p} type={open ? "text" : "password"} className="pr-12" spellCheck={false} autoCapitalize="none" /><button type="button" aria-label={label} title={label} disabled={p.disabled} onClick={(e) => { e.preventDefault(); setOpen(!open); }} className="absolute inset-y-0 right-0 grid w-12 place-items-center rounded-md text-ink3 transition hover:text-brand"><I size={19} strokeWidth={1.9} /></button></span>;
+}
 export const Area = ({ className, value, onText, rows = 4, ...p }: Omit<ComponentProps<"textarea">, "value"> & { value?: any; onText?: (v: string) => void }) => <textarea className={cx("field", className)} rows={rows} value={value ?? ""} onChange={onText ? (e) => onText(e.target.value) : p.onChange} {...p} />;
 export type Opt = { value: string; label: string } | string;
 export const Pick = ({ options, value, onText, empty, className, ...p }: Omit<ComponentProps<"select">, "value"> & { options: Opt[]; value?: any; onText?: (v: string) => void; empty?: string }) => <select className={cx("field", className)} value={value ?? ""} onChange={(e) => onText?.(e.target.value)} {...p}>{empty !== undefined && <option value="">{empty}</option>}{options.map((o) => typeof o === "string" ? <option key={o} value={o}>{o}</option> : <option key={o.value} value={o.value}>{o.label}</option>)}</select>;
