@@ -1,3 +1,4 @@
+import "./db.ts";
 import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
 import { after, before, test } from "node:test";
@@ -19,7 +20,7 @@ test("one workspace cannot read or write another", async () => {
 test("every tenant table has row level security", async () => {
   const bad = await owner`select c.relname from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'public' and c.relkind = 'r' and not c.relrowsecurity and c.relname not in ('orgs','org_members','workspaces','migrations','web_salts','webhook_receipts','oauth_states','sender_slots')`;
   // Tables of the platform itself hold no customer rows. The restricted user may read the prices and nothing else.
-  const ours: Record<string, string> = { platform_settings: "", oauth_clients: "", oauth_codes: "", platform_log: "", blocked_users: "", platform_prices: "SELECT" };
+  const ours: Record<string, string> = { platform_settings: "", oauth_clients: "", oauth_codes: "", platform_log: "", blocked_users: "", join_requests: "", holds: "", org_invites: "", notices: "", notice_reads: "", platform_prices: "SELECT" };
   assert.deepEqual(bad.map((r) => r.relname).filter((n) => !(n in ours)), []);
   for (const [name, may] of Object.entries(ours)) for (const right of ["SELECT", "INSERT", "UPDATE", "DELETE"]) assert.equal((await owner`select has_table_privilege('app_rls', ${name}, ${right}) as yes`)[0].yes, right === may, `${name} ${right}`);
 });

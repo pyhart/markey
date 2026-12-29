@@ -1,8 +1,40 @@
-# People and logs
+# The developer page
 
-This guide is for the owner, the person who runs the platform. Nobody else can open these pages.
+The developer is the person who runs the whole platform. Open **Settings**, **Developer**, or go to `/platform`. Nobody else can open it.
 
-Open **Settings**, then **Platform**.
+A company admin is someone else: they run only their own company, under **Settings**, **Team**.
+
+## How a new company gets in
+
+| Way | How |
+|---|---|
+| Everyone may join | On **Companies**, set **Who can create an account** to **Everyone**. A new person signs up and starts their own company |
+| On request | Choose **On request**. Anyone can sign up, but they wait until you click **Accept** under **Requests** |
+| Only invited people | Click **Add company**, enter the name and email, and send the link. It works for 14 days and only for that address |
+
+You can show the link again at any time under **Waiting to join**. This also works when email is not set up.
+
+## Companies
+
+Click a company to rename it, add an owner or admin, change roles, remove people, add a workspace, give credits, send a notice, restrict it or delete it.
+
+## Restrict, hold and block
+
+| Choice | What happens |
+|---|---|
+| **Can only look** | They can open everything but change nothing. Planned work still goes out |
+| **No access**, with a time | They cannot get in. Planned posts and emails wait as drafts and automations stop. All of it starts again when the time is over, except posts whose time has passed |
+| **No access**, until you end it | The same, until you click **End restriction** |
+
+It works for one person or a whole company. They see the reason you write.
+
+## Notices
+
+A notice opens on the screen of one person, one company or everyone, until they close it. For a person or a company you can also send it by email.
+
+This guide is for the developer, the person who runs the platform. Nobody else can open these pages.
+
+Open **Settings**, then **Developer**.
 
 ## People
 
@@ -44,7 +76,7 @@ Below is what happened:
 | **Accounts** | New accounts, sign-ins and wrong passwords |
 | **Failures** | Posts, messages, emails, videos and automations that failed, and accounts that need a new sign-in |
 | **Server errors** | Faults in the software itself |
-| **Your changes** | What you did on the Platform page |
+| **Your changes** | What you did on the Developer page |
 
 The same error within one hour is one line with a number. Lines are kept for 90 days.
 

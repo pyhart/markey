@@ -1,4 +1,7 @@
 import { Hono } from "hono";
+import { holdsOn, saidHold } from "../lib/holds.ts";
+import { inviteToken, inviteUrl } from "../lib/developer.ts";
+import { gift } from "./credits.ts";
 import { z } from "zod";
 import { ALL_PERMISSIONS, SYSTEM_ROLES } from "../../shared/permissions.ts";
 import { owner, inWorkspace } from "../db/client.ts";
@@ -7,7 +10,7 @@ import { type Env, audit, body, can, db, fail, found, id, ip, need, pick, requir
 import { systemMail } from "../lib/mail.ts";
 import { newWorkspaceKey, sha256, token } from "../lib/vault.ts";
 
-const tz = z.string().refine((v) => { try { new Intl.DateTimeFormat("en", { timeZone: v }); return true; } catch { return false; } }, "is not a known time zone");
+export const tz = z.string().refine((v) => { try { new Intl.DateTimeFormat("en", { timeZone: v }); return true; } catch { return false; } }, "is not a known time zone");
 
 export async function createWorkspace(orgId: string, name: string, timezone: string) {
   const ws = crypto.randomUUID();
@@ -27,35 +30,50 @@ export const account = new Hono<Env>().use(requireUser)
   .get("/", async (c) => {
     const u = c.get("user").id;
     const orgs = await owner`select o.id, o.name, m.role from orgs o join org_members m on m.org_id = o.id where m.user_id = ${u} order by o.name`;
-    const workspaces = await owner`select distinct w.id, w.name, w.org_id, w.timezone, o.name as org_name from workspaces w join orgs o on o.id = w.org_id
+    const workspaces = await owner`select distinct w.id, w.name, w.org_id, w.timezone, o.name as org_name, ${holdsOn(null, owner`w.org_id`)}->0 as hold from workspaces w join orgs o on o.id = w.org_id
       left join org_members om on om.org_id = w.org_id and om.user_id = ${u} and om.role in ('owner','admin')
       left join workspace_members m on m.workspace_id = w.id and m.user_id = ${u} where w.deleted_at is null and (om.user_id is not null or m.user_id is not null) order by w.name`;
-    return c.json({ user: c.get("user"), orgs, workspaces });
+    const [{ hold }] = await owner`select ${holdsOn(u, null)}->0 as hold`, notices = await owner`select n.id, n.body, n.created_at from notices n where (n.user_id = ${u} or (n.user_id is null and n.org_id is null and n.created_at > (select "createdAt" from auth."user" where id = ${u})) or n.org_id in (select org_id from org_members where user_id = ${u})) and not exists (select 1 from notice_reads r where r.notice_id = n.id and r.user_id = ${u}) order by n.created_at limit 10`;
+    const [ask] = await owner`select status from join_requests where user_id = ${u}`; return c.json({ user: c.get("user"), orgs, workspaces, hold, notices, request: ask?.status ?? null });
   })
+  .post("/notices/:id/read", async (c) => { await owner`insert into notice_reads (notice_id, user_id) select id, ${c.get("user").id} from notices where id = ${id(c)} on conflict do nothing`; return c.json({ ok: true }); })
   .post("/orgs", async (c) => {
     const b = await body(c, z.object({ name: z.string().trim().min(1).max(80), workspace: z.string().trim().min(1).max(80), timezone: tz }));
+    if ((await owner`select 1 from join_requests where user_id = ${c.get("user").id}`).length) fail(403, "Your request to join has not been accepted yet");
     const [o] = await owner`insert into orgs (name, created_by) values (${b.name}, ${c.get("user").id}) returning id`;
     await owner`insert into org_members (org_id, user_id, role) values (${o.id}, ${c.get("user").id}, 'owner')`;
     return c.json({ workspaceId: await createWorkspace(o.id, b.workspace, b.timezone) });
   })
   .post("/orgs/:id/workspaces", async (c) => {
     const org = id(c), [m] = await owner`select role from org_members where org_id = ${org} and user_id = ${c.get("user").id}`;
-    if (!m || m.role === "member") fail(403, "Only company owners and admins can add workspaces");
+    if (!m || m.role === "member") fail(403, "Only company owners and admins can add workspaces"); const [{ hold }] = await owner`select ${holdsOn(null, org)}->0 as hold`; if (hold) fail(403, saidHold(hold));
     const b = await body(c, z.object({ name: z.string().trim().min(1).max(80), timezone: tz }));
     return c.json({ workspaceId: await createWorkspace(org, b.name, b.timezone) });
   })
   .get("/invites/:token", async (c) => {
+    const [n] = await owner`select i.email, coalesce(o.name, i.company) as company, i.org_id is null as fresh from org_invites i left join orgs o on o.id = i.org_id where token_hash = ${sha256(c.req.param("token"))} and accepted_at is null and expires_at > now()`; if (n) return c.json(n);
     const [i] = await owner`select i.email, w.name as workspace from invites i join workspaces w on w.id = i.workspace_id where token_hash = ${sha256(c.req.param("token"))} and accepted_at is null and expires_at > now()`;
     return c.json(found(i, "Invitation"));
   })
   .post("/invites/:token", async (c) => {
-    const u = c.get("user");
+    const u = c.get("user"), [n] = await owner`select * from org_invites where token_hash = ${sha256(c.req.param("token"))} and accepted_at is null and expires_at > now()`;
+    if (n) {
+      if (n.email.toLowerCase() !== u.email.toLowerCase()) fail(403, `This invitation is for ${n.email}. Sign in with that address.`);
+      const b = await body(c, z.object({ name: z.string().trim().max(80).default(""), timezone: tz.default("UTC") })), name = b.name || n.company;
+      const org = await owner.begin(async (tx) => {
+        if (!(await tx`update org_invites set accepted_at = now() where id = ${n.id} and accepted_at is null returning id`).length) fail(409, "This invitation was already used"); await tx`delete from join_requests where user_id = ${u.id}`;
+        const o = n.org_id ?? (await tx`insert into orgs (name, created_by) values (${name}, ${u.id}) returning id`)[0].id; if (!n.org_id) await tx`update org_invites set org_id = ${o} where id = ${n.id}`;
+        await tx`insert into org_members (org_id, user_id, role) values (${o}, ${u.id}, ${n.role}) on conflict (org_id, user_id) do update set role = case when org_members.role = 'owner' then 'owner' else excluded.role end`; return o as string;
+      });
+      let ws = n.org_id && (await owner`select id from workspaces where org_id = ${org} and deleted_at is null order by created_at limit 1`)[0]?.id; if (!ws) { ws = await createWorkspace(org, name || "Main", b.timezone); if (n.credits) await gift(ws, n.credits, { type: "system", id: "platform", name: "Platform" } as any); }
+      return c.json({ workspaceId: ws });
+    }
     const [i] = await owner`select i.*, w.org_id from invites i join workspaces w on w.id = i.workspace_id where token_hash = ${sha256(c.req.param("token"))} and accepted_at is null and expires_at > now()`;
     found(i, "Invitation");
     if (i.email.toLowerCase() !== u.email.toLowerCase()) fail(403, `This invitation is for ${i.email}. Sign in with that address.`);
     await owner.begin(async (tx) => {
       const [won] = await tx`update invites set accepted_at = now() where id = ${i.id} and accepted_at is null returning id`;
-      if (!won) fail(409, "This invitation was already used");
+      if (!won) fail(409, "This invitation was already used"); await tx`delete from join_requests where user_id = ${u.id}`;
       await tx`insert into org_members (org_id, user_id, role) values (${i.org_id}, ${u.id}, 'member') on conflict do nothing`;
       await tx`insert into workspace_members (workspace_id, user_id, role_id) values (${i.workspace_id}, ${u.id}, ${i.role_id}) on conflict (workspace_id, user_id) do update set role_id = excluded.role_id`;
     });
@@ -83,12 +101,14 @@ export const workspace = new Hono<Env>().use(requireWorkspace)
     return c.json({ ok: true });
   })
   .get("/members", can("workspace.members"), async (c) => c.json({ members: await people(c.get("ws")), invites: await db(c, (tx) => tx`select id, email, role_id, expires_at from invites where accepted_at is null and expires_at > now() order by created_at desc`) }))
+  // Shows the link again and gives it another week.
+  .post("/invites/:id/link", can("workspace.members"), async (c) => { const i = id(c); found((await db(c, (tx) => tx`update invites set token_hash = ${sha256(inviteToken(i))}, expires_at = now() + interval '7 days' where id = ${i} and accepted_at is null returning id`))[0], "Invitation"); return c.json({ url: inviteUrl(i) }); })
   .post("/invites", can("workspace.members"), async (c) => {
-    const b = await body(c, z.object({ email: z.string().email(), roleId: uuid })), t = token();
+    const b = await body(c, z.object({ email: z.string().email(), roleId: uuid })), iid = crypto.randomUUID(), t = inviteToken(iid);
     const r = await db(c, async (tx) => {
       const role = found((await tx`select * from roles where id = ${b.roleId}`)[0], "Role"); noEscalation(c, role.permissions);
       await tx`delete from invites where lower(email) = lower(${b.email}) and accepted_at is null`;
-      await tx`insert into invites (email, role_id, token_hash, invited_by, expires_at) values (${b.email}, ${b.roleId}, ${sha256(t)}, ${c.get("user").id}, now() + interval '7 days')`;
+      await tx`insert into invites (id, email, role_id, token_hash, invited_by, expires_at) values (${iid}, ${b.email}, ${b.roleId}, ${sha256(t)}, ${c.get("user").id}, now() + interval '7 days')`;
       await audit(tx, c.get("actor"), "member.invited", undefined, { email: b.email, role: role.name }, ip(c)); return role;
     });
     const url = `${env.APP_URL}/invite/${t}`, [w] = await owner`select name from workspaces where id = ${c.get("ws")}`;

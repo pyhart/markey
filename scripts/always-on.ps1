@@ -13,6 +13,7 @@ if ($Run) {
   Set-Content $memo $PID
   # Programs in data\tools are found first, such as ffmpeg.exe and ffprobe.exe.
   $env:PATH = (Join-Path $root "data\tools") + ";" + $env:PATH
+  $node = & (Join-Path $PSScriptRoot "get-node.ps1"); if ($node) { $env:PATH = "$node;$env:PATH" }
   if (Test-Path $cf) { $env:TUNNEL = $cf }
   while ($true) {
     if ((Test-Path $log) -and (Get-Item $log).Length -gt 20MB) { Move-Item $log "$log.old" -Force }

@@ -31,7 +31,7 @@ export const telegramBot = (): { token: string; username: string } | null => all
 export const falKey = (): string | undefined => all.pay?.fal_key || env.PLATFORM_FAL_KEY;
 export const stripeKey = (): string | undefined => all.pay?.stripe_key || env.PLATFORM_STRIPE_KEY;
 export const appName = (): string => all.brand?.name || env.APP_NAME;
-export const signupMode = (): "open" | "invite" | "closed" => all.signup?.mode ?? "open";
+export const signupMode = (): "open" | "request" | "invite" | "closed" => all.signup?.mode ?? "open";
 
 // ---- The owner
 const listed = () => env.PLATFORM_ADMINS.toLowerCase().split(/[\s,]+/).filter(Boolean);

@@ -8,11 +8,11 @@ Does it say that the network is not switched on yet? Then the owner has to do th
 
 ## For the owner
 
-Networks only talk to apps that they know. You register your platform once with each network. The network gives you a **client ID** and a **client secret**. You paste them on the Platform page. Your users never see them.
+Networks only talk to apps that they know. You register your platform once with each network. The network gives you a **client ID** and a **client secret**. You paste them on the Developer page. Your users never see them.
 
 For each network:
 
-1. Open **Platform**, **Networks**, and click the network.
+1. Open **Developer**, **Networks**, and click the network.
 2. Follow the link to the network's developer site and create an app.
 3. Copy the **return address** from the Platform page into the app. It looks like `https://marketing.example.com/oauth/callback`. It must be exactly the same.
 4. Paste the client ID and secret, and click **Switch on**.
@@ -40,7 +40,7 @@ Networks change their rules and menus. When this guide and the developer site di
 ### Telegram
 
 1. In Telegram, open BotFather and send `/newbot`. Choose a name.
-2. Paste the token on the Platform page.
+2. Paste the token on the Developer page.
 
 Your users then click **Connect**, Telegram opens, and they add your bot to their channel. They can also use a bot of their own with its token.
 
@@ -85,7 +85,7 @@ Create a project and an app. Switch on **OAuth 2.0**, choose "Web App", and allo
 
 ### LinkedIn
 
-Create an app. Add the products **Sign In with LinkedIn using OpenID Connect** and **Share on LinkedIn**. For company pages, ask for the **Community Management API**. Tick the box on the Platform page only after LinkedIn has said yes.
+Create an app. Add the products **Sign In with LinkedIn using OpenID Connect** and **Share on LinkedIn**. For company pages, ask for the **Community Management API**. Tick the box on the Developer page only after LinkedIn has said yes.
 
 ### WhatsApp
 

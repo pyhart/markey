@@ -51,7 +51,7 @@ onEvent(async (tx, e: Ev) => {
 const nextTime = (props: any, tz: string, from = new Date()) => CronExpressionParser.parse(toCron(props), { tz, currentDate: from }).next().toDate();
 const POLL = 5 * 60_000;
 export async function scheduleTick() {
-  for (const w of await owner`select w.id, w.workspace_id, w.published_version, w.trigger_type, w.next_run_at, w.next_run_at::text as seen, s.timezone from workflows w join workspaces s on s.id = w.workspace_id where w.enabled and w.next_run_at <= now() and s.deleted_at is null order by w.next_run_at limit 50`) try {
+  for (const w of await owner`select w.id, w.workspace_id, w.published_version, w.trigger_type, w.next_run_at, w.next_run_at::text as seen, s.timezone from workflows w join workspaces s on s.id = w.workspace_id where w.enabled and w.next_run_at <= now() and s.deleted_at is null and not s.held order by w.next_run_at limit 50`) try {
     const claim = (tx: Tx, next: Date) => tx`update workflows set next_run_at = ${next} where id = ${w.id} and enabled and next_run_at = ${w.seen}::text::timestamptz returning id`;
     if (w.trigger_type === "schedule") await inWorkspace(w.workspace_id, async (tx) => { const g = await graphOf(tx, w.id, w.published_version); if ((await claim(tx, nextTime(g.trigger.props, w.timezone))).length) await startRun(tx, w as any, { trigger: { at: w.next_run_at }, dedupe: `s:${+w.next_run_at}` }); });
     else { const g = await inWorkspace(w.workspace_id, async (tx) => ((await claim(tx, new Date(Date.now() + POLL))).length ? graphOf(tx, w.id, w.published_version) : null)); if (g) await runTrigger(w.workspace_id, w as any, g, undefined); }
@@ -175,7 +175,7 @@ async function internal(tx: Tx, ws: string, s: Step, p: any, run: Run, stepId: s
 }
 onDecision("automation", async (tx, a, ok) => { await tx`update runs set resume_at = now(), wait = wait || ${tx.json({ got: { approved: ok, note: a.note } })} where id = ${a.subject_id} and status = 'waiting' and wait->>'kind' = 'approval' and wait->>'node' = ${a.payload.node}`; });
 export async function automationTick() {
-  const due = await owner`select r.id, r.workspace_id from runs r join workspaces w on w.id = r.workspace_id where w.deleted_at is null and (r.status = 'queued' or (r.status = 'waiting' and r.resume_at <= now()) or (r.status = 'running' and r.lease_until < now())) order by coalesce(r.resume_at, r.created_at) limit 24`;
+  const due = await owner`select r.id, r.workspace_id from runs r join workspaces w on w.id = r.workspace_id where w.deleted_at is null and not w.held and (r.status = 'queued' or (r.status = 'waiting' and r.resume_at <= now()) or (r.status = 'running' and r.lease_until < now())) order by coalesce(r.resume_at, r.created_at) limit 24`;
   for (let i = 0; i < due.length; i += 8) await Promise.all(due.slice(i, i + 8).map((r) => advance(r.workspace_id, r.id))); return due.length;
 }
 loop(1000, async () => { while ((await automationTick()) === 24); }); loop(5000, scheduleTick);

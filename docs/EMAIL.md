@@ -11,7 +11,7 @@ They are apart on purpose. A newsletter that people mark as spam never harms the
 
 ## Platform email
 
-1. Open **Platform**, then **Email**.
+1. Open **Developer**, then **Email**.
 2. Choose your mail service. The server and port are filled in for you.
 3. Enter the user name, the password and the sender address.
 4. Click **Send me a test**. It goes to your own address.
@@ -35,7 +35,7 @@ SYSTEM_SMTP_URL=smtps://user:password@smtp.example.com:465
 SYSTEM_MAIL_FROM=My platform <hello@example.com>
 ```
 
-Write special characters in the password as codes: `@` is `%40`, `:` is `%3A`, `/` is `%2F`. What you save on the Platform page wins over `.env`.
+Write special characters in the password as codes: `@` is `%40`, `:` is `%3A`, `/` is `%2F`. What you save on the Developer page wins over `.env`.
 
 You can use the platform without email. Then nobody can reset a password by email. You can still invite people: copy the link and send it yourself.
 

@@ -26,7 +26,7 @@ function apps() {
   for (const p of PROVIDERS.filter((x) => x.oauth)) { const k = appKey(p.id), a = by.get(k) ?? { key: k, icon: p.id, name: TITLE[k] ?? p.name, uses: [], needs: new Set<string>(), fields: [] }; a.uses.push(p.name); if (p.needs) a.needs.add(p.needs); a.fields.push(...(p.oauth!.appFields ?? [])); by.set(k, a); }
   return [...by.values()].sort((a, b) => ORDER.indexOf(a.key) - ORDER.indexOf(b.key)).map((a) => { const s = platformApp(a.key); return { ...a, needs: [...a.needs], portal: PORTAL[a.key], redirect: REDIRECT, ready: !!s, client_id: s?.client_id ?? null, extra: s ? Object.fromEntries(a.fields.filter((f: any) => f.type !== "password").map((f: any) => [f.key, s.extra?.[f.key]])) : {}, hook: HOOKS.has(a.key) ? { url: `${publicUrl}/hooks/meta/platform-${a.key}`, verify: verifyToken(`platform-${a.key}`) } : null }; });
 }
-const mine = (c: Context<Env>) => { if (!isOwner(c.get("user") as any)) fail(403, "Only the owner of the platform can do this"); };
+const mine = (c: Context<Env>) => { if (!isOwner(c.get("user") as any)) fail(403, "Only the developer of the platform can do this"); };
 const mailBody = z.object({ host: z.string().trim().min(1).max(200).regex(/^[\w.-]+$/, "is not a server name"), port: z.number().int().min(1).max(65535), secure: z.boolean(), user: z.string().max(300).default(""), pass: z.string().max(500).optional(), from_name: z.string().trim().max(100).default(""), from_email: z.string().trim().email() });
 /** A saved password is never sent to the browser. Leaving the field empty keeps it, but only for the same server and login. */
 const fill = (b: z.infer<typeof mailBody>): Mail => { const old = setting<Mail>("mail"); if (b.pass) return b as Mail; if (old?.pass && old.host === b.host && (old.user ?? "") === b.user) return { ...b, pass: old.pass }; if (b.user) fail(422, "Enter the password"); return b; };
@@ -49,7 +49,7 @@ export const platform = new Hono<Env>().use(requireUser).use(async (c, next) => 
   .post("/site/code", async (c) => { mine(c); const code = token(9); await saveSetting("site_code", { code, until: Date.now() + 3_600_000 }); return c.json({ code }); })
   .delete("/site", async (c) => { mine(c); await saveSetting("site", null); return c.json({ ok: true }); })
   .put("/brand", async (c) => { mine(c); await saveSetting("brand", await body(c, z.object({ name: z.string().trim().min(1).max(60) }))); return c.json({ ok: true }); })
-  .put("/signup", async (c) => { mine(c); await saveSetting("signup", await body(c, z.object({ mode: z.enum(["open", "invite", "closed"]) }))); return c.json({ ok: true }); })
+  .put("/signup", async (c) => { mine(c); await saveSetting("signup", await body(c, z.object({ mode: z.enum(["open", "request", "invite", "closed"]) }))); return c.json({ ok: true }); })
   .put("/mail", async (c) => { mine(c); await saveSetting("mail", fill(await body(c, mailBody))); return c.json({ ok: true }); })
   .delete("/mail", async (c) => { mine(c); await saveSetting("mail", null); return c.json({ ok: true }); })
   // Sends to the owner's own address only.
@@ -74,8 +74,8 @@ export const siteLink = new Hono().post("/", async (c) => {
   if (!allow(`site:${clientIp(c)}`, 10, 900_000)) fail(429, "Too many tries. Wait 15 minutes."); await loadPlatform();
   const b = await body(c, z.object({ url: z.string().url().refine((u) => new URL(u).origin === u && (/^https:/.test(u) || /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(u)), "must start with https"), key: z.string().min(32).max(200), code: z.string().max(200).default(""), old: z.string().max(200).default("") })), once = setting<{ code: string; until: number }>("site_code");
   const fits = (site && b.old && b.url === site.url && safeEqual(b.old, site.key)) || (b.code && ((!claimed() && safeEqual(b.code, setupCode)) || (once && once.until > Date.now() && safeEqual(b.code, once.code))));
-  if (!fits) fail(403, claimed() ? "That code is not right. The owner makes one on the Platform page of the server, under General." : "That code is not right. The server prints it when it starts.");
+  if (!fits) fail(403, claimed() ? "That code is not right. The owner makes one on the Developer page of the server, under General." : "That code is not right. The server prints it when it starts.");
   await saveSetting("site", { url: b.url, key: b.key }); if (once) await saveSetting("site_code", null); return c.json({ connected: true, claimed: claimed() });
 });
 /** What the sign-in screens may know before anyone signs in. */
-export const about = new Hono().get("/", async (c) => c.json({ name: appName(), signup: signupMode() }));
+export const about = new Hono().get("/", async (c) => c.json({ name: appName(), signup: signupMode() === "open" || !(await owner`select 1 from auth."user" limit 1`).length ? "open" : signupMode() }));

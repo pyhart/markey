@@ -35,7 +35,7 @@ export const TALKS = Object.fromEntries(Object.entries(TALK).map(([k, v]) => [k,
 /** A whole word, so "price" does not answer to "priceless". */
 export const hears = (words: string[], text: string) => !words.length || words.some((w) => new RegExp(`(?<![\\p{L}\\p{N}])${w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\p{L}\\p{N}])`, "iu").test(text));
 export async function commentTick() {
-  const rules = await owner`select r.* from comment_rules r join workspaces w on w.id = r.workspace_id where r.enabled and w.deleted_at is null order by r.created_at`, by = new Map<string, any[]>(); for (const r of rules) for (const k of r.connection_ids) by.set(k, [...(by.get(k) ?? []), r]);
+  const rules = await owner`select r.* from comment_rules r join workspaces w on w.id = r.workspace_id where r.enabled and w.deleted_at is null and not w.held order by r.created_at`, by = new Map<string, any[]>(); for (const r of rules) for (const k of r.connection_ids) by.set(k, [...(by.get(k) ?? []), r]);
   for (const [cid, list] of by) {
     const ws = list[0].workspace_id, posts = await inWorkspace(ws, (tx) => tx`select t.external_id from post_targets t join connections k on k.id = t.connection_id where t.connection_id = ${cid} and k.enabled and k.status = 'connected' and k.provider = any(${Object.keys(TALK)}) and t.status = 'published' and t.external_id is not null and t.published_at > now() - interval '14 days' order by t.published_at desc limit 10`);
     for (const p of posts) try { await withConnection(ws, cid, async (c) => {

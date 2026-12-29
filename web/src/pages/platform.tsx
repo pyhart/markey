@@ -4,13 +4,14 @@ import { api, cx, num, post, useAct, useGet } from "../lib.ts";
 import { Fields } from "../connect.tsx";
 import { Badge, Btn, CopyLine, Field, H, Input, Load, Modal, Note, Num, Page, Pick, Seg, TabBar, Tile, useAsk, useParam } from "../ui.tsx";
 import { Net } from "../bits.tsx";
-import { Logs, People } from "./people.tsx";
+import { Companies, Notices, WhoJoins } from "./companies.tsx";
+import { Logs, People, Person } from "./people.tsx";
 
 const ALL = ["/platform", "/connections/providers", "/connections/pieces", "/credits", "/about"];
 export function Platform() {
-  const q = useGet<any>("/platform"), [tab, setTab] = useParam("tab", "apps");
-  return <Page title="Platform"><Load q={q}>{(d) => !d.owner ? (d.claimed ? <Note>Only the person who runs this platform can open this page.</Note> : <Claim />) : <><TabBar value={tab} onChange={setTab} tabs={[{ value: "apps", label: "Networks", count: d.apps.filter((a: any) => a.ready).length + (d.telegram ? 1 : 0) + 2 }, { value: "email", label: "Email" }, { value: "pay", label: "Payments" }, { value: "people", label: "People", count: d.people }, { value: "logs", label: "Logs" }, { value: "general", label: "General" }]} />
-    {tab === "email" ? <Mail d={d} /> : tab === "pay" ? <Pay d={d} /> : tab === "people" ? <People /> : tab === "logs" ? <Logs /> : tab === "general" ? <General d={d} /> : <Apps d={d} />}</>}</Load></Page>;
+  const q = useGet<any>("/platform"), [sp] = useSearchParams(), [tab, setTab] = useParam("tab", sp.get("app") ? "apps" : "companies"), [who, setWho] = useParam("person");
+  return <Page title="Developer"><Load q={q}>{(d) => !d.owner ? (d.claimed ? <Note>Only the developer of this platform can open this page.</Note> : <Claim />) : <><TabBar value={tab} onChange={setTab} tabs={[{ value: "companies", label: "Companies" }, { value: "people", label: "People", count: d.people }, { value: "notices", label: "Notices" }, { value: "apps", label: "Networks", count: d.apps.filter((a: any) => a.ready).length + (d.telegram ? 1 : 0) + 2 }, { value: "email", label: "Email" }, { value: "pay", label: "Payments" }, { value: "logs", label: "Logs" }, { value: "general", label: "General" }]} />
+    {tab === "email" ? <Mail d={d} /> : tab === "pay" ? <Pay d={d} /> : tab === "companies" ? <Companies onPerson={setWho} signup={d.signup} /> : tab === "people" ? <People onPerson={setWho} /> : tab === "notices" ? <Notices /> : tab === "logs" ? <Logs /> : tab === "general" ? <General d={d} /> : <Apps d={d} />}{who && <Person key={who} id={who} onClose={() => setWho("")} />}</>}</Load></Page>;
 }
 function Claim() {
   const [code, setCode] = useState(""), go = useAct(() => post("/platform/claim", { code }), { refresh: ALL, done: "You run this platform now" });
@@ -72,9 +73,8 @@ function Site({ d }: { d: any }) {
     <div className="flex flex-wrap gap-2"><Btn busy={make.isPending} onClick={() => make.mutate({})}>Make a connection code</Btn>{d.site && <Btn kind="quiet" busy={off.isPending} onClick={async () => { if (await ask({ title: "Disconnect the website?", body: `Nobody can sign in at ${d.site} until you connect it again.`, yes: "Disconnect", danger: true })) off.mutate({}); }}>Disconnect</Btn>}</div></div>;
 }
 function General({ d }: { d: any }) {
-  const [name, setName] = useState(d.brand.name), [mode, setMode] = useState(d.signup), brand = useAct(() => api("/platform/brand", "PUT", { name }), { refresh: ALL, done: "Saved" }), sign = useAct((m: string) => api("/platform/signup", "PUT", { mode: m }), { refresh: ALL, done: "Saved" });
-  useEffect(() => setMode(d.signup), [d.signup]);
+  const [name, setName] = useState(d.brand.name), brand = useAct(() => api("/platform/brand", "PUT", { name }), { refresh: ALL, done: "Saved" });
   return <div className="grid max-w-2xl gap-4"><div className="grid grid-cols-2 gap-4">{([["People", d.people, "users"], ["Workspaces", d.workspaces, "building"]] as const).map(([l, n, i]) => <div key={l} className="card flex items-center gap-4 p-5"><Tile name={i} size={50} /><span><b className="block text-3xl font-extrabold tabular-nums">{num(n)}</b><span className="font-semibold text-ink2">{l}</span></span></div>)}</div>
     <form className="card grid gap-4 p-6" onSubmit={(e) => { e.preventDefault(); brand.mutate({}); }}><Field label="Name of the platform"><Input value={name} onText={setName} maxLength={60} /></Field><Btn kind="main" type="submit" className="justify-self-start" disabled={!name.trim() || name === d.brand.name} busy={brand.isPending}>Save</Btn></form>
-    <div className="card grid justify-items-start gap-4 p-6"><H>Who can create an account</H><Seg label="Who can create an account" value={mode} onChange={(m) => { setMode(m); sign.mutate(m); }} options={[{ value: "open", label: "Everyone" }, { value: "invite", label: "Invited people" }, { value: "closed", label: "Nobody" }]} /></div><Site d={d} /></div>;
+    <div className="card grid justify-items-start gap-4 p-6"><H>Who can create an account</H><WhoJoins mode={d.signup} /></div><Site d={d} /></div>;
 }

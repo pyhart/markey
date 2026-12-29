@@ -17,7 +17,7 @@ Choose a template under **Publish**, **Videos**, say what it is about, and the p
 
 ## Sell credits
 
-1. Open **Platform**, **Payments**.
+1. Open **Developer**, **Payments**.
 2. Enter your Stripe secret key. Customers pay with Stripe. Try it with a test key first.
 3. Enter your fal.ai API key.
 4. Open **Set prices**. Set the price of each template, the credit packs and the monthly plans.

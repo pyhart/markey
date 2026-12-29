@@ -51,7 +51,7 @@ export function useAct<V = any, R = any>(fn: (v: V) => Promise<R>, o: { refresh?
 export type Member = { id: string; name: string; email: string; image: string | null };
 export type Workspace = { id: string; name: string; timezone: string; settings: any; org_id: string; org_name: string; permissions: Permission[]; members: Member[] };
 export const useSession = () => useQuery<any>({ queryKey: ["session"], queryFn: () => api("/auth/get-session"), staleTime: 60_000 });
-export const useAccount = (on = true) => useGet<{ user: Member; orgs: any[]; workspaces: any[] }>(on && "/account", { staleTime: 60_000 });
+export const useAccount = (on = true) => useGet<{ user: Member; orgs: any[]; workspaces: any[] }>(on && "/account", { staleTime: 60_000, refetchInterval: 60_000 });
 export const useWorkspace = () => useGet<Workspace>("/workspace", { staleTime: 60_000 });
 export const useCan = () => { const p = useWorkspace().data?.permissions; return (x: Permission) => !!p?.includes(x); };
 export const useMembers = () => useWorkspace().data?.members ?? [];

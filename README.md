@@ -2,9 +2,11 @@
 
 Markey is a marketing platform that you run yourself. Your social posts, email, inbox, customers, videos, forms, links and results live in one place and share the same data.
 
-"Markey" is the name of this project. You can give your own copy any name on the Platform page.
+"Markey" is the name of this project. You can give your own copy any name on the Developer page.
 
 ## What it does
+
+**[See all 64 features, one by one](FEATURES.md)**
 
 | Area | What you get |
 |---|---|
@@ -34,20 +36,21 @@ npm run up
 |---|---|
 | **Windows** | `npm run up`, or double-click `start.bat` |
 | **Windows, always on** | [Starts with the computer by itself](docs/HOSTING.md#always-on-with-windows) |
-| **Mac and Linux** | `npm run up` |
+| **Mac and Linux** | `npm run up`, or `sh start.sh` |
+| **Server (VPS)** | [One line installs everything](docs/HOSTING.md#one-line-for-a-server) |
 | **Android phone, with Termux** | See [Termux](docs/HOSTING.md#termux-on-an-android-phone) |
 
 The first start takes a few minutes. Then:
 
 1. Open http://localhost:5191 and create your account.
-2. Open http://localhost:5191/platform and enter the setup code from the terminal. You are now the owner.
+2. Open http://localhost:5191/platform and enter the setup code from the terminal. You are now the developer, the person who runs the platform.
 3. Click **Connect** and add your first account. Bluesky and Mastodon work at once.
 
 To stop, press Ctrl and C. To start again, run the same command. Your data stays in the folder `data`.
 
 **Keep a copy of the file `.env` in a safe place.** It holds your keys. Without it, saved accounts cannot be read again.
 
-To make videos you also need [FFmpeg](https://ffmpeg.org/download.html).
+You do not have to install anything else. The start command gets PostgreSQL and FFmpeg by itself. `start.bat` and `sh start.sh` also get Node when it is missing.
 
 ## Host it yourself
 
@@ -90,15 +93,15 @@ docker compose --env-file .env.prod -f compose.prod.yml up -d --build
 - **Cloudflare Pages:** open your website. Enter the address of the backend, the setup code and your site key. You can see this page at https://tugger.pages.dev. That site belongs to us, so make your own.
 - **Another host:** you give the address of the backend when you build the website.
 
-Then create your account, open the **Platform** page and enter the setup code. There you set up networks, email and payments. You do not need to edit files for that.
+Then create your account, open the **Developer** page and enter the setup code. There you set up networks, email and payments. You do not need to edit files for that.
 
 ## Guides
 
 | Guide | For |
 |---|---|
 | [Hosting](docs/HOSTING.md) | Putting it online, updates and backups |
-| [Connect the networks](docs/NETWORKS.md) | The owner. Set up each network once, then everyone only clicks Connect |
-| [People and logs](docs/OWNER.md) | The owner. Accounts, blocking, credits and what went wrong |
+| [Connect the networks](docs/NETWORKS.md) | The developer. Set up each network once, then everyone only clicks Connect |
+| [The developer page](docs/OWNER.md) | The developer. Companies, people, holds, notices, credits and logs |
 | [Email](docs/EMAIL.md) | Mail for the platform and mail for campaigns |
 | [API and webhooks](docs/API.md) | Your own code |
 | [AI apps](docs/MCP.md) | Claude, ChatGPT and other MCP apps |

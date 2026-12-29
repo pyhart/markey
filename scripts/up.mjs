@@ -6,12 +6,13 @@ import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSyn
 import { connect, createServer } from "node:net";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { getTools } from "./tools.mjs";
 
 process.chdir(fileURLToPath(new URL("..", import.meta.url)));
 const win = process.platform === "win32", termux = process.platform === "android", exe = win ? ".exe" : "", hex = (n) => randomBytes(n).toString("hex");
 const say = (t) => console.log(`\n> ${t}`), stop = (t) => { console.error(`\n${t}\n`); process.exit(1); };
-const [major, minor] = process.versions.node.split(".").map(Number); if (major < 22 || (major === 22 && minor < 18)) stop(`This needs Node 22.18 or newer. You have ${process.versions.node}. Get it at https://nodejs.org`);
-if (!win && process.getuid?.() === 0) stop("Please do not run this as root. Use an ordinary user.");
+const [major, minor] = process.versions.node.split(".").map(Number); if (major < 22 || (major === 22 && minor < 18)) stop(`This needs Node 22.18 or newer. You have ${process.versions.node}. Start with ${win ? "start.bat" : "sh start.sh"} instead, which gets it for you.`);
+if (!win && process.getuid?.() === 0) stop("Please do not run this as root. Use an ordinary user, or run: sh install.sh");
 
 // ---- Packages. They are installed again only when the list changed.
 mkdirSync("data", { recursive: true });
@@ -38,7 +39,7 @@ DATABASE_APP_URL=postgres://app_rls:${b}@127.0.0.1:${db}/marketing
 MASTER_KEY=${randomBytes(32).toString("base64")}
 AUTH_SECRET=${hex(32)}
 SETUP_CODE=${code}
-APP_URL=http://localhost:${web}
+APP_URL=${process.env.MARKEY_URL || `http://localhost:${web}`}
 PORT=${web}
 ALLOW_PRIVATE_HOSTS=127.0.0.1:11434
 `, { mode: 0o600 });
@@ -46,6 +47,9 @@ ALLOW_PRIVATE_HOSTS=127.0.0.1:11434
 }
 process.loadEnvFile(".env"); const own = Number(process.env.LOCAL_DB), port = Number(process.env.PORT ?? process.env.API_PORT ?? 5191);
 if (await answers(port)) stop(`Something already runs on port ${port}. Maybe the platform is open already: ${process.env.APP_URL}`);
+
+// ---- Programs. They are fetched while the rest goes on.
+const tools = getTools();
 
 // ---- Database. Uses PostgreSQL from this computer, or a private copy that needs no installation.
 const dir = resolve("data/pg"), run = (bin, name, args, o = {}) => execFileSync(join(bin, name + exe), args, { stdio: ["ignore", "pipe", "pipe"], windowsHide: true, ...o });
@@ -81,10 +85,27 @@ const endDb = () => { if (own && bin) spawnSync(join(bin, "pg_ctl" + exe), ["-D"
 // ---- Website, built again after an update
 const newest = (p) => (statSync(p).isDirectory() ? Math.max(0, ...readdirSync(p).map((f) => newest(join(p, f)))) : statSync(p).mtimeMs), stamp = String(Math.max(...["web", "shared", "index.html", "package-lock.json"].map(newest)));
 if (!existsSync("dist/index.html") || done.web !== stamp) { say("Building the website"); if (spawnSync(process.execPath, ["node_modules/vite/bin/vite.js", "build", "--logLevel", "warn"], { stdio: "inherit" }).status !== 0) { endDb(); stop("The website could not be built."); } keep("web", stamp); }
-if (spawnSync(process.env.FFMPEG ?? "ffmpeg", ["-version"], { stdio: "ignore", windowsHide: true }).error) console.log(`\nFFmpeg is not installed, so videos cannot be made yet. ${termux ? "Run: pkg install ffmpeg" : "Get it at https://ffmpeg.org/download.html"}`);
+await tools;
 
 const app = spawn(process.execPath, ["server/index.ts"], { stdio: "inherit", env: { ...process.env, NODE_ENV: process.env.NODE_ENV ?? "production" } }); let ending = false;
 const end = () => { if (ending) return; ending = true; say("Stopping"); if (!win) app.kill("SIGTERM"); setTimeout(() => app.kill("SIGKILL"), 15_000).unref(); };
 process.on("SIGINT", end); process.on("SIGTERM", end); process.on("SIGHUP", end);
-app.on("exit", (c) => { endDb(); process.exit(c ?? 0); });
+let again = false;
+app.on("exit", (c) => {
+  endDb(); if (!again) process.exit(c ?? 0);
+  // The new version starts in this same window. This process only waits for it.
+  const next = spawn(process.execPath, ["scripts/up.mjs"], { stdio: "inherit" }); for (const x of ["SIGINT", "SIGTERM", "SIGHUP"]) { process.removeAllListeners(x); process.on(x, () => { if (!win) next.kill("SIGTERM"); }); } next.on("exit", (n) => process.exit(n ?? 0));
+});
+
+// ---- Updates. With AUTO_UPDATE=1 in .env a new version is fetched, built and started by itself. Your own changes to the code are never overwritten.
+const git = (...a) => { const r = spawnSync("git", a, { encoding: "utf8", windowsHide: true, timeout: 60_000, env: { ...process.env, GIT_TERMINAL_PROMPT: "0" } }); return r.status === 0 ? r.stdout.trim() : null; };
+let bad = "";
+if (process.env.AUTO_UPDATE === "1") setInterval(() => {
+  if (ending || again || git("fetch", "-q") === null) return; const old = git("rev-parse", "HEAD"), fresh = git("rev-parse", "@{u}"); if (!old || !fresh || old === fresh || fresh === bad || git("merge-base", "--is-ancestor", old, fresh) === null) return;
+  if (git("merge", "-q", "--ff-only", fresh) === null) { bad = fresh; return console.log("A new version is waiting, but files here were changed, so it was not installed."); }
+  say(`Updating to ${fresh.slice(0, 7)}`);
+  // The website is built while the old version still answers, so people wait only for the restart. New packages are installed after it stops.
+  if (done.packages === hash("package-lock.json")) { const t = String(Math.max(...["web", "shared", "index.html", "package-lock.json"].map(newest))); if (t !== done.web) { if (spawnSync(process.execPath, ["node_modules/vite/bin/vite.js", "build", "--logLevel", "warn"], { stdio: "inherit", windowsHide: true }).status !== 0) { bad = fresh; git("reset", "-q", "--keep", old); return console.log("The new version could not be built. The old one keeps running."); } keep("web", t); } }
+  again = true; app.kill(win ? "SIGKILL" : "SIGTERM"); if (!win) setTimeout(() => app.kill("SIGKILL"), 15_000).unref();
+}, 120_000).unref();
 for (let i = 0; i < 240 && !ending; i++) { if (await fetch(`http://127.0.0.1:${port}/health`).then((r) => r.ok, () => false)) { console.log(`\nReady. Open ${process.env.APP_URL}\nFirst time? Create your account, then open ${process.env.APP_URL}/platform\nSetup code: ${process.env.SETUP_CODE ?? "see above"}\nTo stop, press Ctrl and C.\n`); break; } await new Promise((r) => setTimeout(r, 500)); }

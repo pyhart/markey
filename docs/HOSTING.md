@@ -49,7 +49,7 @@ Any VPS with Ubuntu or Debian works.
    ```
 
 5. Open `https://marketing.example.com` and create your account.
-6. Open `https://marketing.example.com/platform` and enter the setup code. You are now the owner.
+6. Open `https://marketing.example.com/platform` and enter the setup code. You are now the developer, the person who runs the platform.
 7. On that page, set up **Email**, then **Networks**.
 
 If something is wrong, look at the log:
@@ -57,6 +57,18 @@ If something is wrong, look at the log:
 ```sh
 docker compose --env-file .env.prod -f compose.prod.yml logs app --tail 100
 ```
+
+## One line for a server
+
+For a new VPS with Ubuntu or Debian. Point your domain to the server first. Then sign in as root and run this with your own domain:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/pyhart/markey/main/install.sh | sh -s -- marketing.example.com
+```
+
+It installs Git, Node, PostgreSQL, FFmpeg and Caddy, makes https, and starts Markey now and each time the server starts. At the end it shows your **setup code**. If nginx or Apache is already there, it leaves them alone and tells you what to do.
+
+Markey is in `/opt/markey`. Run the same line again to update. To look at what it says: `journalctl -u markey -f`.
 
 ## 2. VPS without Docker
 
@@ -198,12 +210,12 @@ Both ways need two settings. Open the project in the Cloudflare dashboard and go
    - **Server address**, such as `https://server.example.com`
    - **Setup code**, which the server prints when it starts
    - **Site key**, the `SITE_KEY` from above
-3. Create your account and enter the setup code on the Platform page. You are now the owner. Set up networks, email and payments there.
+3. Create your account and enter the setup code on the Developer page. You are now the developer, the person who runs the platform. Set up networks, email and payments there.
 
 The server now uses the address of your website everywhere, also as the return address for the networks. Leave `APP_URL` as it is.
 
 - **The server moved?** Open `/connect-server` on the website and enter the new address and the site key.
-- **The platform has an owner already?** Open the server at its own address. Under **Platform, General**, click **Make a connection code** and use it instead of the setup code.
+- **The platform is already set up?** Open the server at its own address. Under **Developer, General**, click **Make a connection code** and use it instead of the setup code.
 
 ### Publish only after all tests pass
 
@@ -303,7 +315,11 @@ The command does everything:
 
 Only your own computer can open it. Posts are published only while it runs.
 
-### Always on with Windows
+### Updates by themselves
+
+Put `AUTO_UPDATE=1` in `.env` and start again. Every two minutes `npm run up` looks for a new version, builds it, and restarts with it. If the new version cannot be built, the old one keeps running. Your own changes to the code are never overwritten.
+
+## Always on with Windows
 
 For a Windows computer that stays on. Open PowerShell as administrator in the folder of the platform and run:
 
@@ -313,9 +329,9 @@ powershell -ExecutionPolicy Bypass -File scripts\always-on.ps1
 
 The platform now starts with Windows, also when nobody signs in, and starts again after a crash. The first start takes a few minutes. Read what it says, with the setup code and the public address, in `data\markey.log`. Turn off sleep in the power settings of Windows.
 
-To give it a [public address](#give-it-a-public-address) this way, save the program as `data\tools\cloudflared.exe` and run the command again. You do not need the line `TUNNEL` in `.env`.
+To give it a [public address](#give-it-a-public-address) this way, put `TUNNEL=cloudflared` in `.env` and run the command again. The program is fetched for you.
 
-Videos need [FFmpeg](https://ffmpeg.org/download.html). If it is not installed on the computer, put `ffmpeg.exe` and `ffprobe.exe` in `data\tools` too, and run the command again.
+Node, PostgreSQL and FFmpeg are fetched for you when they are missing. They are kept in the folder `data`.
 
 To stop it and undo this, add `-Remove` to the command. Your data stays.
 
@@ -350,11 +366,11 @@ Cloudflare offers these free addresses for trying things out and gives no promis
 
 You need a Raspberry Pi 4 or 5 with 4 GB of memory or more, and the **64-bit** Raspberry Pi OS. An SSD is safer for your data than a memory card.
 
-1. Install Git, FFmpeg and Node 22. For Node, follow [NodeSource](https://github.com/nodesource/distributions). Check it with `node -v`. It must be 22.18 or newer.
+1. Install Git. The other programs are fetched for you.
 
    ```sh
    sudo apt update
-   sudo apt install -y git ffmpeg fonts-dejavu-core
+   sudo apt install -y git curl xz-utils fonts-dejavu-core
    ```
 
 2. Get Markey and start it. Do not use `sudo` here.
@@ -363,14 +379,14 @@ You need a Raspberry Pi 4 or 5 with 4 GB of memory or more, and the **64-bit** R
    cd ~
    git clone https://github.com/pyhart/markey.git
    cd markey
-   npm run up
+   sh start.sh
    ```
 
 3. Wait until you see "Ready" and the setup code. Copy the code, then stop with Ctrl and C.
 4. Let it start by itself when the Pi gets power. Run `crontab -e` and add this line at the end:
 
    ```sh
-   @reboot cd "$HOME/markey" && PATH=/usr/local/bin:/usr/bin:/bin npm run up >> data/start.log 2>&1
+   @reboot cd "$HOME/markey" && PATH=/usr/local/bin:/usr/bin:/bin sh start.sh >> data/start.log 2>&1
    ```
 
 5. Restart the Pi with `sudo reboot`.
@@ -421,9 +437,9 @@ PostgreSQL can keep each customer's data apart inside the database itself. That 
 | `APP_URL` | Yes | The address people open |
 | `API_URL` | Only for way 3 | The address of the server |
 | `PORT`, `HOST` | No | Where the server listens. Use `0.0.0.0` in a container |
-| `SETUP_CODE` | No | The code that makes you the owner |
+| `SETUP_CODE` | No | The code that makes you the developer |
 | `DB_MAX` | No | Most database connections, 20 if you leave it out |
-| `SYSTEM_SMTP_URL`, `SYSTEM_MAIL_FROM` | No | Email. You can set it on the Platform page as well |
+| `SYSTEM_SMTP_URL`, `SYSTEM_MAIL_FROM` | No | Email. You can set it on the Developer page as well |
 | `TUNNEL` | No | The `cloudflared` program, for a free public address without a domain |
 | `SITE_URL`, `SITE_KEY` | No | With `TUNNEL`: the website to connect to by itself, and its site key |
 | `ALLOW_PRIVATE_HOSTS` | No | Addresses in your own network that may be reached, such as Ollama |
@@ -471,6 +487,6 @@ docker compose --env-file .env.prod -f compose.prod.yml exec -T postgres pg_rest
 | "The database user may read everything" | `DATABASE_APP_URL` uses an administrator. Use an ordinary user |
 | The website loads, but nothing happens after sign-in | `APP_URL` must be exactly the address in the browser, with https and without a slash at the end |
 | A network says the return address is wrong | Copy the address from the Platform page into the network's app again |
-| Videos do not start | Install FFmpeg, or set `FFMPEG` to its place |
+| Videos do not start | Start again with internet, so FFmpeg can be fetched, or set `FFMPEG` to its place |
 | No email arrives | Platform, Email, **Send me a test**. The message tells you what the mail server said |
 | Lost the setup code | Set `SETUP_CODE` yourself and restart |
