@@ -95,6 +95,7 @@ Every feature of Markey in easy English. Each one is written the same way: what 
 
 - **What it does:** Makes videos from 32 styles, such as cartoon, whiteboard, quiz, breaking news, photo tour, sale and product film.
 - **How to use it:** Choose a style and say what it is about. It writes the scenes, adds the voice and captions, and can plan the post.
+- **Sizes:** Any screen or your own width and height, up to 4K, one to four videos at once, and the same video for other screens
 - **Where:** Publish, Videos
 - **Needs:** AI to write. Film styles need your own video AI account or credits
 

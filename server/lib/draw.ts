@@ -37,7 +37,7 @@ function person(x: number, y: number, s: number, o: { t: number; mouth: number; 
 }
 const CAST = { a: { skin: "#f2c19b", hair: "#3a2417", long: false }, b: { skin: "#b97a50", hair: "#1b1210", long: true } };
 function cartoon(s: Shot, t: number, W: number, H: number, k: Look, loud: number) {
-  const p = t / s.len, tall = H > W, S = (tall ? H / 1280 : H / 720) * (tall ? 1.18 : 0.92), g = H * 0.86, who = s.who ?? "a", ax = tall ? W * 0.3 : W * 0.3, bx = tall ? W * 0.74 : W * 0.7, pop = back((t - 0.25) / 0.45), y = tall ? H * 0.27 : H * 0.3, r = Math.min(W, H) * 0.15;
+  const p = t / s.len, tall = H > W * 1.4, S = (tall ? H / 1280 : Math.min(H / 720, W / 860)) * (tall ? 1.18 : 0.92), g = H * 0.86, who = s.who ?? "a", ax = tall ? W * 0.3 : W * 0.3, bx = tall ? W * 0.74 : W * 0.7, pop = back((t - 0.25) / 0.45), y = tall ? H * 0.27 : H * 0.3, r = Math.min(W, H) * 0.15;
   const cam = 1 + p * 0.05;
   return `<g transform="translate(${W / 2} ${H * 0.6}) scale(${cam}) translate(${-W / 2} ${-H * 0.6})">${place(s.place ?? "plain", W, H, t + s.from, k.color, k.accent)}${person(ax, g, S * 0.92, { t: t + s.from, mouth: loud, shirt: k.color, ink: "#0a3470", talk: who === "a", ...CAST.a })}${person(bx, g, S * 0.92, { t: t + s.from + 1.3, mouth: loud, shirt: k.accent, ink: "#17407f", talk: who === "b", flip: true, ...CAST.b })}</g><g transform="translate(${W / 2} ${y + Math.sin(t * 2.4) * 8}) scale(${pop})"><circle r="${r * 1.12}" fill="#fff"/><circle r="${r}" fill="${k.accent}"/>${icon(s.icon ?? "star", 0, 0, r * 1.5, onColor(k.accent) === "#ffffff" ? "#fff" : "#0a2a5e")}</g>${caption(s, p, W, tall ? H * 0.115 : H * 0.095, Math.min(W, H) * 0.085, "#fff", k.accent, "#0a2147")}`;
 }

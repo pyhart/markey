@@ -14,7 +14,22 @@ Open **Publish**, **Videos**, **Create** and choose what to start from:
 | **Change a video** | Your video and what should be different |
 | **Make it longer** | Your video and what happens next |
 
-Choose the quality, the length, the shape and the sound. The price shows before you start. Some qualities can make several shots in one video.
+Choose the quality, the length, the size and the sound. The price shows before you start. Some qualities can make several shots in one video.
+
+## Size and number of videos
+
+These choices work for templates and for videos from your own words:
+
+| Choice | What you can set |
+|---|---|
+| **Screen** | Phone, TV, square post, tall post, Pinterest, tablet, old TV, cinema, or **My own size** with any width and height from 128 to 4096 points |
+| **Sharpness** | 480p, 720p, 1080p, 1440p or 4K |
+| **How many** | One to four videos at once. Each one is different and is paid for |
+| **More choices** | The same video for up to five more screens at no extra price, cut edges or a background, pictures a second, and speed |
+
+- Some AI qualities can work at 1080p. That costs more credits, and the price shows it. If a quality cannot work as sharp as you want, the page says so and the video is enlarged.
+- **Another size** on a finished video makes it again for another screen. It is free, because your own server does it.
+- 4K takes your server several times longer than 720p.
 
 This page needs a video service. The developer connects it once for everyone, under **Developer**, **Videos**. It is optional: without it, drawn videos work as before.
 

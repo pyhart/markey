@@ -5,7 +5,7 @@ import { MODELS } from "../../shared/video.ts";
 import { levelOf } from "./levels.ts";
 export const ENGINES: Record<string, { name: string; url: string; about: string }> = { fal: { name: "fal.ai", url: "https://fal.ai/dashboard/keys", about: "LTX 2.5, Wan 2.5, Kling 3" }, gemini: { name: "Google Gemini", url: "https://aistudio.google.com/apikey", about: "Gemini Omni" }, comfy: { name: "ComfyUI", url: "https://github.com/comfyanonymous/ComfyUI", about: "Any open model on your own computer" } };
 export type Engine = { kind: string; key?: string; base?: string | null; workflow?: any };
-export type Ask = { model: string | null; prompt: string; seconds: number; ratio: string; width: number; height: number };
+export type Ask = { model: string | null; prompt: string; seconds: number; ratio: string; width: number; height: number; res?: number };
 const FAL = "https://queue.fal.run", GEM = "https://generativelanguage.googleapis.com/v1beta/interactions", MAX = 250_000_000;
 const falAuth = (e: Engine) => ({ authorization: `Key ${e.key}` });
 /** The key goes only to fal, whatever address an answer names. */
@@ -38,7 +38,7 @@ export async function styleSets(key: string) { if (styleList?.key === key && Dat
 /** Starts one clip. What comes back is saved before anything else happens, so a restart asks for the same clip and never buys it twice. */
 export async function start(e: Engine, a: Ask): Promise<any> {
   if (e.kind === "comfy") { const r = await api(`${e.base}/prompt`, { json: { prompt: fillFlow(e.workflow, { prompt: a.prompt, seconds: a.seconds, width: a.width, height: a.height, frames: Math.round(a.seconds * 16 / 4) * 4 + 1, seed: Math.floor(Math.random() * 2 ** 32) }) } }); if (!r.prompt_id) throw new ApiError("ComfyUI did not accept the workflow", 422, false); return { kind: "comfy", id: r.prompt_id }; }
-  if (e.kind === "premium") { const l = levelOf(a.model)!; return startPremium(e.key!, l.ways.text, l.body({ way: "text", prompt: a.prompt, seconds: Math.max(l.seconds[0], a.seconds), ratio: a.ratio, sound: false, images: [], shots: [] }), randomUUID()); }
+  if (e.kind === "premium") { const l = levelOf(a.model)!; return startPremium(e.key!, l.ways.text, l.body({ way: "text", prompt: a.prompt, seconds: Math.max(l.seconds[0], a.seconds), ratio: a.ratio, res: a.res ?? 720, sound: false, images: [], shots: [] }), randomUUID()); }
   const m = MODELS[a.model!]; if (!m) throw new ApiError("Choose a model", 422, false);
   if (e.kind === "gemini") { const r = await api(GEM, { headers: { "x-goog-api-key": e.key! }, json: { model: a.model, input: a.prompt, response_format: { type: "video", aspect_ratio: a.ratio, ...m.input(a.seconds) } }, timeoutMs: 8 * 60_000 }), v = r.steps?.filter((s: any) => s.type === "model_output").flatMap((s: any) => s.content ?? []).filter((c: any) => c.type === "video").at(-1); if (!v?.data) throw new ApiError(r.error?.message ?? "Google returned no video for this scene. Try other words.", 422, false); return { kind: "gemini", data: Buffer.from(v.data, "base64") }; }
   return falRun(e, a.model!, { prompt: a.prompt, aspect_ratio: a.ratio, ...m.input(a.seconds) });
