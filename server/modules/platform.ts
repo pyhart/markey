@@ -10,7 +10,11 @@ import { allow, clientIp } from "../lib/limit.ts";
 import { note } from "../lib/log.ts";
 import { mailFrom, mailTransport, systemMail } from "../lib/mail.ts";
 import { ApiError } from "../lib/net.ts";
-import { appName, claimed, falKey, isOwner, loadPlatform, type Mail, platformApp, saveSetting, setting, setupCode, signupMode, stripeKey, telegramBot } from "../lib/platform.ts";
+import { checkEngine } from "../lib/engines.ts";
+import { levelAdmin, readCosts } from "../lib/direct.ts";
+import { getPrices } from "./credits.ts";
+import { creditWorth } from "../../shared/video.ts";
+import { appName, canMail, claimed, falKey, isOwner, limit, LIMITS, loadPlatform, type Mail, premiumKey, platformApp, saveSetting, setting, setupCode, signupMode, stripeKey, telegramBot } from "../lib/platform.ts";
 import { PROVIDERS } from "../lib/providers.ts";
 import { checkBot, REDIRECT } from "../lib/signin.ts";
 import { safeEqual, token } from "../lib/vault.ts";
@@ -31,14 +35,14 @@ const mailBody = z.object({ host: z.string().trim().min(1).max(200).regex(/^[\w.
 /** A saved password is never sent to the browser. Leaving the field empty keeps it, but only for the same server and login. */
 const fill = (b: z.infer<typeof mailBody>): Mail => { const old = setting<Mail>("mail"); if (b.pass) return b as Mail; if (old?.pass && old.host === b.host && (old.user ?? "") === b.user) return { ...b, pass: old.pass }; if (b.user) fail(422, "Enter the password"); return b; };
 
-const CHANGED: [RegExp, string][] = [[/claim$/, "platform.claimed"], [/site\/code$/, "website.code"], [/site$/, "website.disconnected"], [/brand$/, "name.changed"], [/signup$/, "signup.changed"], [/mail$/, "email.changed"], [/pay$/, "payments.changed"], [/apps\//, "network.changed"]];
+const CHANGED: [RegExp, string][] = [[/claim$/, "platform.claimed"], [/site\/code$/, "website.code"], [/site$/, "website.disconnected"], [/brand$/, "name.changed"], [/signup$/, "signup.changed"], [/mail$/, "email.changed"], [/pay$/, "payments.changed"], [/limits$/, "security.changed"], [/sign-out$/, "everyone.signed_out"], [/apps\//, "network.changed"]];
 export const platform = new Hono<Env>().use(requireUser).use(async (c, next) => {
   await next(); if (c.req.method === "GET" || !c.res.ok) return; const [, action] = CHANGED.find(([re]) => re.test(c.req.path)) ?? []; if (action) await note("owner", action, { user: c.get("user").id, ip: clientIp(c), detail: { ...(action === "network.changed" ? { name: c.req.path.split("/").pop() } : action === "signup.changed" ? { mode: signupMode() } : action === "name.changed" ? { name: appName() } : {}), ...(c.req.method === "DELETE" ? { removed: true } : {}) } });
 })
   .get("/", async (c) => {
     await loadPlatform(); if (!isOwner(c.get("user") as any)) return c.json({ owner: false, claimed: claimed(), brand: { name: appName() } });
     const m = setting<Mail>("mail"), [n] = await owner`select (select count(*) from auth."user")::int as people, (select count(*) from workspaces where deleted_at is null)::int as workspaces`;
-    return c.json({ owner: true, claimed: true, brand: { name: appName() }, signup: signupMode(), mail: m ? { ...m, pass: undefined, saved: !!m.pass } : null, mail_env: !m && !/127\.0\.0\.1|localhost/.test(env.SYSTEM_SMTP_URL), pay: { stripe: !!stripeKey(), stripe_test: !!stripeKey()?.includes("_test_"), fal: !!falKey() }, apps: apps(), telegram: telegramBot()?.username ?? null, address: publicUrl, site: site?.url ?? null, open: /^https:/.test(publicUrl), ...n });
+    return c.json({ owner: true, claimed: true, brand: { name: appName() }, signup: signupMode(), mail: m ? { ...m, pass: undefined, saved: !!m.pass } : null, mail_env: !m && !/127\.0\.0\.1|localhost/.test(env.SYSTEM_SMTP_URL), pay: { stripe: !!stripeKey(), stripe_test: !!stripeKey()?.includes("_test_"), fal: !!falKey(), premium: !!premiumKey() }, limits: { ...Object.fromEntries(Object.entries(LIMITS).map(([k, [usual, least, most]]) => [k, { now: limit(k as any), usual, least, most }])), confirm: !!setting("limits")?.confirm, two_step: !!setting("limits")?.two_step }, can_mail: canMail(), two_step_me: !!(c.get("user") as any).twoFactorEnabled, apps: apps(), telegram: telegramBot()?.username ?? null, address: publicUrl, site: site?.url ?? null, open: /^https:/.test(publicUrl), ...n });
   })
   .post("/claim", async (c) => {
     if (!allow(`claim:${clientIp(c)}`, 8, 900_000)) fail(429, "Too many tries. Wait 15 minutes."); await loadPlatform(); if (claimed()) fail(409, "This platform already has an owner");
@@ -61,7 +65,17 @@ export const platform = new Hono<Env>().use(requireUser).use(async (c, next) => 
     } catch (e: any) { if (e.status) throw e; fail(422, /EAUTH|Invalid login|535/.test(`${e.code} ${e.message}`) ? "The mail server refused the login. Check the user name and password." : /ENOTFOUND|EDNS/.test(e.code) ? "That mail server was not found." : /ETIMEDOUT|ECONNREFUSED|ESOCKET|ECONNECTION/.test(e.code) ? `The mail server could not be reached on this port: ${String(e.message).slice(0, 160)}` : String(e.message).slice(0, 300)); }
     return c.json({ to });
   })
-  .put("/pay", async (c) => { mine(c); const b = await body(c, z.object({ stripe_key: z.string().trim().regex(/^(sk|rk)_(test|live)_\w+$/, "is not a Stripe secret key").nullish(), fal_key: z.string().trim().min(10).nullish() })), old = setting("pay") ?? {}; await saveSetting("pay", { stripe_key: b.stripe_key === undefined ? old.stripe_key : b.stripe_key, fal_key: b.fal_key === undefined ? old.fal_key : b.fal_key }); return c.json({ ok: true }); })
+  .put("/pay", async (c) => { mine(c); const b = await body(c, z.object({ stripe_key: z.string().trim().regex(/^(sk|rk)_(test|live)_\w+$/, "is not a Stripe secret key").nullish(), fal_key: z.string().trim().min(10).nullish(), premium_key: z.string().trim().max(400).regex(/^[^:\s]+:[^:\s]+$/, "must be the key ID, a colon and the secret").nullish() })); if (b.premium_key) try { await checkEngine({ kind: "premium", key: b.premium_key }); } catch (e: any) { fail(422, e.status === 422 ? "The service does not accept this key" : "The service could not be reached. Try again."); } const old = setting("pay") ?? {}; await saveSetting("pay", { stripe_key: b.stripe_key === undefined ? old.stripe_key : b.stripe_key, fal_key: b.fal_key === undefined ? old.fal_key : b.fal_key, premium_key: b.premium_key === undefined ? old.premium_key : b.premium_key }); if (b.premium_key) await readCosts().catch(() => {}); return c.json({ ok: true }); })
+  // ---- What videos really cost, and the price for customers
+  .get("/videos", async (c) => { mine(c); const p = await getPrices(); return c.json({ levels: levelAdmin(p), profit: p.profit ?? 70, worth: creditWorth(p), fal: !!falKey(), premium: !!premiumKey() }); })
+  .post("/videos/costs", async (c) => { mine(c); if (!premiumKey()) fail(422, "Connect the service first"); if (!allow("costs", 6, 60_000)) fail(429, "Wait a minute"); try { await readCosts(); } catch { fail(422, "The service did not accept the key, or the balance is empty"); } return c.json({ ok: true }); })
+  // ---- Limits and security
+  .put("/limits", async (c) => {
+    mine(c); const b: any = await body(c, z.object({ ...Object.fromEntries(Object.entries(LIMITS).map(([k, [, least, most]]) => [k, z.number().int().min(least).max(most)])), confirm: z.boolean(), two_step: z.boolean() }).partial()), old = setting("limits") ?? {};
+    if (b.confirm && !old.confirm && !canMail()) fail(422, "Set up email first, or nobody can confirm an address"); if (b.two_step && !old.two_step && !(c.get("user") as any).twoFactorEnabled) fail(422, "Turn on two-step sign-in for yourself first, under Settings, You");
+    await saveSetting("limits", { ...old, ...b }); return c.json({ ok: true });
+  })
+  .post("/sign-out", async (c) => { mine(c); const r = await owner`delete from auth.session where "userId" <> ${c.get("user").id} returning 1`; return c.json({ devices: r.length }); })
   .put("/apps/telegram", async (c) => { mine(c); const b = await body(c, z.object({ token: z.string().trim().regex(/^\d+:[\w-]{30,}$/, "does not look like a bot token") })); try { await saveSetting("telegram", await checkBot(b.token)); } catch (e: any) { if (e instanceof ApiError) fail(422, "Telegram did not accept this token"); throw e; } await saveSetting("telegram_seen", null); return c.json({ username: telegramBot()!.username }); })
   .put("/apps/:key", async (c) => {
     mine(c); const k = c.req.param("key"), a = found(apps().find((x) => x.key === k) ?? (k.startsWith("piece:") && piece(k.slice(6)) ? { key: k, fields: [] } : undefined), "App"), b = await body(c, z.object({ client_id: z.string().trim().min(1).max(300), client_secret: z.string().trim().max(500).default(""), extra: z.record(z.string(), z.any()).default({}) })), old = platformApp(a.key);
@@ -78,4 +92,4 @@ export const siteLink = new Hono().post("/", async (c) => {
   await saveSetting("site", { url: b.url, key: b.key }); if (once) await saveSetting("site_code", null); return c.json({ connected: true, claimed: claimed() });
 });
 /** What the sign-in screens may know before anyone signs in. */
-export const about = new Hono().get("/", async (c) => c.json({ name: appName(), signup: signupMode() === "open" || !(await owner`select 1 from auth."user" limit 1`).length ? "open" : signupMode() }));
+export const about = new Hono().get("/", async (c) => c.json({ name: appName(), password: limit("password"), signup: signupMode() === "open" || !(await owner`select 1 from auth."user" limit 1`).length ? "open" : signupMode() }));

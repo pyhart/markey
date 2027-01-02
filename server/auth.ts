@@ -4,7 +4,7 @@ import { twoFactor } from "better-auth/plugins";
 import pg from "pg";
 import { APP_NAME, env, onAddress, origins, pgUrl, serverUrl, split } from "./env.ts";
 import { owner } from "./db/client.ts";
-import { signupMode } from "./lib/platform.ts";
+import { limit, onRules, signupMode } from "./lib/platform.ts";
 import { APIError } from "better-auth/api";
 import { note } from "./lib/log.ts";
 import { saidHold } from "./lib/holds.ts";
@@ -28,15 +28,15 @@ const options = () => ({
   appName: APP_NAME, database: pool, secret: env.AUTH_SECRET, baseURL: serverUrl, basePath: "/api/auth",
   trustedOrigins: origins(),
   emailAndPassword: {
-    enabled: true, minPasswordLength: 10,
+    enabled: true, minPasswordLength: limit("password"),
     sendResetPassword: async ({ user, url }: any) => { await systemMail(user.email, "Reset your password", ["Use the button below to choose a new password. The link works for one hour."], { label: "Choose a new password", url }).catch(mailError); },
   },
   emailVerification: {
     sendOnSignUp: true, autoSignInAfterVerification: true,
     sendVerificationEmail: async ({ user, url }: any) => { await systemMail(user.email, "Confirm your email address", ["Confirm this address to finish setting up your account."], { label: "Confirm address", url }).catch(mailError); },
   },
-  session: { expiresIn: 60 * 60 * 24 * 14, updateAge: 60 * 60 * 24 },
-  rateLimit: { enabled: env.NODE_ENV !== "test", window: 60, max: 100, customRules: { "/sign-in/email": { window: 60, max: 8 }, "/sign-up/email": { window: 300, max: 8 } } },
+  session: { expiresIn: 60 * 60 * 24 * limit("days"), updateAge: 60 * 60 * Math.min(24, 12 * limit("days")) },
+  rateLimit: { enabled: env.NODE_ENV !== "test", window: 60, max: limit("auth"), customRules: { "/sign-in/email": { window: 60, max: limit("sign_in") }, "/sign-up/email": { window: 300, max: limit("sign_up") } } },
   advanced: {
     ipAddress: { ipAddressHeaders: ["x-client-ip"] },
     // On two unrelated domains the browser only sends the session when the cookie allows it.
@@ -53,7 +53,7 @@ const options = () => ({
 }) as const;
 const make = () => betterAuth(options() as any);
 export let auth: ReturnType<typeof make>;
-onAddress(() => { auth = make(); });
+onAddress(() => { auth = make(); }); onRules(() => { auth = make(); });
 export async function migrateAuth() {
   await pool.query("create schema if not exists auth");
   const { runMigrations } = await getMigrations(options() as any);

@@ -12,6 +12,9 @@ export async function mock(hosts: string[], handle: (r: Req) => any) {
     let out: any; try { out = await handle(r); } catch (e: any) { out = { status: 500, body: { error: e.message } }; }
     if (out === "drop") return q.socket.destroy(); if (typeof out?.status === "number" || out?.headers) { res.writeHead(out.status ?? 200, { "content-type": "application/json", ...out.headers }); res.end(out.body === undefined ? "" : typeof out.body === "string" || Buffer.isBuffer(out.body) ? out.body : JSON.stringify(out.body)); } else { res.writeHead(200, { "content-type": "application/json" }); res.end(JSON.stringify(out ?? {})); }
   });
-  const port = Number(process.env.MOCK_PORT ?? 0) || 55400 + Math.floor(Math.random() * 50); await new Promise<void>((r) => s.listen(port, "127.0.0.1", r)); const url = `http://127.0.0.1:${port}`; for (const h of hosts) testHosts.set(h, url);
+  // Test files run at the same time, so a port can be taken: then the next one is tried.
+  const first = Number(process.env.MOCK_PORT ?? 0), start = Math.floor(Math.random() * 50); let port = 0;
+  for (let i = 0; i < 50 && !port; i++) { const p = first || 55400 + ((start + i) % 50); await new Promise<void>((ok, no) => { const bad = (e: any) => (e.code === "EADDRINUSE" && !first ? ok() : no(e)); s.once("error", bad); s.listen(p, "127.0.0.1", () => { s.off("error", bad); port = p; ok(); }); }); }
+  if (!port) throw new Error("No free port for the stand-in service"); const url = `http://127.0.0.1:${port}`; for (const h of hosts) testHosts.set(h, url);
   return { url, calls, of: (h: string, p?: string | RegExp) => calls.filter((c) => c.host === h && (!p || (typeof p === "string" ? c.path === p : p.test(c.path)))), close: () => new Promise((r) => { s.closeAllConnections(); s.close(r); }) };
 }

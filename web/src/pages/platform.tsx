@@ -6,12 +6,13 @@ import { Badge, Btn, CopyLine, Field, H, Input, Load, Modal, Note, Num, Page, Pi
 import { Net } from "../bits.tsx";
 import { Companies, Notices, WhoJoins } from "./companies.tsx";
 import { Logs, People, Person } from "./people.tsx";
+import { Money, Security, VideoPrices } from "./rules.tsx";
 
 const ALL = ["/platform", "/connections/providers", "/connections/pieces", "/credits", "/about"];
 export function Platform() {
   const q = useGet<any>("/platform"), [sp] = useSearchParams(), [tab, setTab] = useParam("tab", sp.get("app") ? "apps" : "companies"), [who, setWho] = useParam("person");
-  return <Page title="Developer"><Load q={q}>{(d) => !d.owner ? (d.claimed ? <Note>Only the developer of this platform can open this page.</Note> : <Claim />) : <><TabBar value={tab} onChange={setTab} tabs={[{ value: "companies", label: "Companies" }, { value: "people", label: "People", count: d.people }, { value: "notices", label: "Notices" }, { value: "apps", label: "Networks", count: d.apps.filter((a: any) => a.ready).length + (d.telegram ? 1 : 0) + 2 }, { value: "email", label: "Email" }, { value: "pay", label: "Payments" }, { value: "logs", label: "Logs" }, { value: "general", label: "General" }]} />
-    {tab === "email" ? <Mail d={d} /> : tab === "pay" ? <Pay d={d} /> : tab === "companies" ? <Companies onPerson={setWho} signup={d.signup} /> : tab === "people" ? <People onPerson={setWho} /> : tab === "notices" ? <Notices /> : tab === "logs" ? <Logs /> : tab === "general" ? <General d={d} /> : <Apps d={d} />}{who && <Person key={who} id={who} onClose={() => setWho("")} />}</>}</Load></Page>;
+  return <Page title="Developer"><Load q={q}>{(d) => !d.owner ? (d.claimed ? <Note>Only the developer of this platform can open this page.</Note> : <Claim />) : <><TabBar value={tab} onChange={setTab} tabs={[{ value: "companies", label: "Companies" }, { value: "people", label: "People", count: d.people }, { value: "notices", label: "Notices" }, { value: "apps", label: "Networks", count: d.apps.filter((a: any) => a.ready).length + (d.telegram ? 1 : 0) + 2 }, { value: "email", label: "Email" }, { value: "videos", label: "Videos" }, { value: "pay", label: "Payments" }, { value: "security", label: "Security" }, { value: "logs", label: "Logs" }, { value: "general", label: "General" }]} />
+    {tab === "email" ? <Mail d={d} /> : tab === "pay" ? <Money d={d} /> : tab === "videos" ? <VideoPrices d={d} /> : tab === "security" ? <Security key={JSON.stringify(d.limits)} d={d} /> : tab === "companies" ? <Companies onPerson={setWho} signup={d.signup} /> : tab === "people" ? <People onPerson={setWho} /> : tab === "notices" ? <Notices /> : tab === "logs" ? <Logs /> : tab === "general" ? <General d={d} /> : <Apps d={d} />}{who && <Person key={who} id={who} onClose={() => setWho("")} />}</>}</Load></Page>;
 }
 function Claim() {
   const [code, setCode] = useState(""), go = useAct(() => post("/platform/claim", { code }), { refresh: ALL, done: "You run this platform now" });
@@ -61,12 +62,7 @@ function Mail({ d }: { d: any }) {
     <div className="flex flex-wrap gap-2"><Btn kind="main" busy={save.isPending} disabled={!v.host || !v.from_email} onClick={() => save.mutate({})}>Save</Btn><Btn busy={test.isPending} disabled={!v.host || !v.from_email} onClick={() => test.mutate({})}>Send me a test</Btn>{m && <Btn kind="quiet" busy={off.isPending} onClick={() => off.mutate({})}>Remove</Btn>}</div></div>;
 }
 
-// ---- Payments and general
-const Pay = ({ d }: { d: any }) => <div className="grid max-w-2xl gap-4"><Secret name="Stripe" label="Secret key" on={d.pay.stripe} field="stripe_key" hint="Customers buy credits with it" extra={d.pay.stripe_test ? "Test mode" : undefined} /><Secret name="fal.ai" label="API key" on={d.pay.fal} field="fal_key" hint="Makes the AI films that customers pay for with credits. fal.ai charges you for each film." /><Btn to="/credits" className="justify-self-start">Set prices</Btn></div>;
-function Secret({ name, label, on, field, hint, extra }: { name: string; label: string; on: boolean; field: string; hint: string; extra?: string }) {
-  const [v, setV] = useState(""), save = useAct((x: string | null) => api("/platform/pay", "PUT", { [field]: x }), { refresh: ALL, done: "Saved", then: () => setV("") });
-  return <form className="card grid gap-4 p-6" onSubmit={(e) => { e.preventDefault(); save.mutate(v); }}><H right={on && <Badge tone="good">{extra ?? "On"}</Badge>}>{name}</H><Field label={label} hint={hint}><Input type="password" autoComplete="new-password" placeholder={on ? "Saved" : undefined} value={v} onText={setV} /></Field><div className="flex gap-2"><Btn kind="main" type="submit" disabled={!v} busy={save.isPending}>Save</Btn>{on && <Btn kind="quiet" onClick={() => save.mutate(null)}>Remove</Btn>}</div></form>;
-}
+// ---- General
 function Site({ d }: { d: any }) {
   const ask = useAsk(), [code, setCode] = useState(""), make = useAct(() => post("/platform/site/code"), { then: (r) => setCode(r.code) }), off = useAct(() => api("/platform/site", "DELETE"), { refresh: ALL, done: "The website is disconnected" });
   return <div className="card grid justify-items-start gap-4 p-6"><H right={d.site && <Badge tone="good">On</Badge>}>Website on another address</H>{d.site && <b className="break-all">{d.site}</b>}{code && <Field label="Connection code" hint="Works once, for one hour. Enter it on your website at /connect-server." className="w-full"><CopyLine text={code} /></Field>}

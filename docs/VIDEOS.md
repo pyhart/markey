@@ -1,5 +1,23 @@
 # Videos and credits
 
+## Videos from your own words
+
+Open **Publish**, **Videos**, **Create** and choose what to start from:
+
+| Choice | What you give |
+|---|---|
+| **From words** | A text that says what the video shows |
+| **From a picture** | A picture that starts to move. You can add the last picture too |
+| **From several pictures** | Up to eight pictures, such as a person and a product |
+| **Copy a movement** | A picture of a person, and a video with the movement |
+| **New style** | Your video and a ready style |
+| **Change a video** | Your video and what should be different |
+| **Make it longer** | Your video and what happens next |
+
+Choose the quality, the length, the shape and the sound. The price shows before you start. Some qualities can make several shots in one video.
+
+This page needs a video service. The developer connects it once for everyone, under **Developer**, **Videos**. It is optional: without it, drawn videos work as before.
+
 ## Drawn videos
 
 Cartoon, whiteboard, quiz, news, photo tour, sale and more. Your own server makes them with [FFmpeg](https://ffmpeg.org/download.html). They cost you only computer time. The Docker image already has FFmpeg.
@@ -17,14 +35,34 @@ Choose a template under **Publish**, **Videos**, say what it is about, and the p
 
 ## Sell credits
 
-1. Open **Developer**, **Payments**.
-2. Enter your Stripe secret key. Customers pay with Stripe. Try it with a test key first.
-3. Enter your fal.ai API key.
-4. Open **Set prices**. Set the price of each template, the credit packs and the monthly plans.
+1. Open **Developer**, **Payments**. Enter your Stripe secret key. Customers pay with Stripe. Try it with a test key first.
+2. On the same page, set the credit packs, the monthly plans and the free credits.
+3. Open **Developer**, **Videos**. Enter the key of one service or both:
+
+| Service | What it makes | Key |
+|---|---|---|
+| Higgsfield | Videos from words, pictures and other videos, and better AI films | Key ID, a colon, then the secret, from [its console](https://console.higgsfield.ai) |
+| fal.ai | AI films from templates, and the quality Basic | [API key](https://fal.ai/dashboard/keys) |
+
+Both services charge you for each video, so keep money in your account there. Your customers see neither their names nor the names of their models.
+
+## Your profit
+
+The platform sets the price of every AI video by itself, so that **70%** of it stays with you. You can change this number under **Developer**, **Videos**.
+
+- It counts with your cheapest credits, so a large pack or plan does not eat the profit.
+- It takes off a payment fee of 5% and 30 cents. Your real fee can be lower or higher.
+- It reads the real costs every 6 hours. If a video would cost more than expected, the price changes before anything is bought.
+- Some costs cannot be read before the first video. The table then shows a guess with the word **About**. Compare it with your bill and set your own price if needed.
+- Server costs, taxes, refunds and free credits are not counted.
+
+You can also write your own price for a quality or a template. The table shows the profit of each one in red when it is below your number. Your own price always counts, even at a loss.
 
 One credit is worth about one US cent. Each new person gets 100 free credits once. Credits are held when a video starts, taken when it is ready, and given back when it fails.
 
-Check that your prices are higher than what fal.ai charges you. Look at [their price list](https://fal.ai/pricing) from time to time.
+The credit packs must be in US dollars for the profit to be right, because the services charge in US dollars. With another currency, set the profit higher or lower to match.
+
+Read the terms of each service before you sell. They allow apps with their own value, not plain reselling.
 
 ## Voices and captions
 

@@ -4,7 +4,7 @@ import { getWs, post, setWs, setZone, useAccount, useAct, useSession, useWorkspa
 import { HubPage, HUBS } from "./hubs.tsx";
 import { Shell, signOut } from "./shell.tsx";
 import { Btn, Empty, Fail, Modal, Page, Tile, Wait } from "./ui.tsx";
-import { AwaitOk, ConnectServer, ForgotPassword, Invite, NewPassword, Setup, SignIn, SignUp } from "./pages/access.tsx";
+import { AwaitOk, ConfirmFirst, ConnectServer, ForgotPassword, Invite, NewPassword, Setup, SignIn, SignUp } from "./pages/access.tsx";
 
 const page = (load: () => Promise<any>, name: string) => lazy(async () => ({ default: (await load())[name] }));
 const home = () => import("./pages/home.tsx"), crm = () => import("./pages/crm.tsx"), social = () => import("./pages/social.tsx"), email = () => import("./pages/email.tsx"), inbox = () => import("./pages/inbox.tsx"), auto = () => import("./pages/automations.tsx"), capture = () => import("./pages/capture.tsx"), growth = () => import("./pages/growth.tsx"), content = () => import("./pages/content.tsx"), work = () => import("./pages/work.tsx"), connect = () => import("./pages/integrations.tsx"), settings = () => import("./pages/settings.tsx"), ai = () => import("./pages/assistant.tsx"), studio = () => import("./pages/studio.tsx"), grow = () => import("./pages/grow.tsx");
@@ -13,6 +13,7 @@ const R: [string, ReturnType<typeof page>][] = [
   ["/campaigns", page(work, "Campaigns")], ["/campaigns/:id", page(work, "Campaign")], ["/approvals", page(work, "Approvals")], ["/social", page(social, "Social")], ["/social/:id", page(social, "Composer")], ["/email", page(email, "Email")], ["/email/:id", page(email, "EmailCampaign")], ["/ads", page(growth, "Ads")], ["/content", page(content, "Content")], ["/content/:id", page(content, "PageEditor")], ["/media", page(content, "MediaPage")],
   ["/forms", page(capture, "Forms")], ["/forms/:id", page(capture, "FormEditor")], ["/bookings", page(capture, "Bookings")], ["/links", page(capture, "Links")], ["/seo", page(growth, "Seo")], ["/analytics", page(growth, "Analytics")], ["/automations", page(auto, "Automations")], ["/automations/:id", page(auto, "Automation")], ["/assistant/:id?", page(ai, "Assistant")], ["/integrations", page(connect, "Integrations")], ["/settings/:tab?", page(settings, "Settings")], ["/developer", () => <Navigate to="/platform" replace />] as any,
 ];
+const Two = page(settings, "TwoStep") as any;
 /** Keeps one broken page from taking the whole interface down. */
 class Guard extends Component<{ children: ReactNode; at: string }, { error?: Error; at: string }> {
   state = { at: this.props.at } as { error?: Error; at: string };
@@ -33,6 +34,7 @@ function Inside() {
   const a = useAccount(), ws = useWs(), loc = useLocation(), list = a.data?.workspaces;
   useEffect(() => { if (list?.length && !list.some((w) => w.id === getWs())) setWs(list[0].id); }, [list]);
   if (!a.data) return <div className="mx-auto max-w-xl p-10">{a.error ? <Fail error={a.error} retry={a.refetch} /> : <Wait />}</div>;
+  const must = (a.data as any).must; if (must === "confirm") return <ConfirmFirst email={a.data.user.email} onOut={() => void signOut()} />; if (must === "two_step") return <main className="grid min-h-dvh place-items-center p-4"><div className="card w-full max-w-lg p-8"><p className="mb-5 font-semibold">Everyone here needs two-step sign-in. Turn it on to go on.</p><Suspense fallback={<Wait rows={2} />}><Two on={false} /></Suspense><Btn kind="quiet" className="mt-5" onClick={() => void signOut()}>Sign out</Btn></div></main>;
   const at = list!.find((w) => w.id === ws) as any, stop = at?.hold?.level === "none" && loc.pathname !== "/platform" ? at.hold : null;
   if (!list!.length && (a.data as any).request) return <><AwaitOk status={(a.data as any).request} onOut={() => void signOut()} /><Notice list={(a.data as any).notices} /></>;
   if (!list!.length) return <><Setup /><Notice list={(a.data as any).notices} /></>;

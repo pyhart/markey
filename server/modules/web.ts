@@ -5,7 +5,7 @@ import { z } from "zod";
 import { inWorkspace, owner, type Tx } from "../db/client.ts";
 import { publicUrl } from "../env.ts";
 import { audit, body, can, db, type Env, emit, fail, found, id, requireWorkspace } from "../lib/http.ts";
-import { allow, clientIp } from "../lib/limit.ts";
+import { allowVisitor, clientIp } from "../lib/limit.ts";
 import { token, unsign } from "../lib/vault.ts";
 import { agentOf, channelOf, claimVisit, countryOf, originOf, robot, visitorIds } from "../lib/visitor.ts";
 import { enableChat } from "./inbox.ts";
@@ -43,7 +43,7 @@ export const webPublic = new Hono()
   .get("/a.js", (c) => js(c, TRACKER)).get("/w/:file{[\\w-]+\\.js}", (c) => js(c, CHAT))
   .options("/a/collect", (c) => { c.header("access-control-allow-origin", "*"); c.header("access-control-allow-headers", "content-type"); return c.body(null, 204); })
   .post("/a/collect", async (c) => {
-    c.header("access-control-allow-origin", "*"); if (robot(c)) return c.json({ ok: true }); if (!allow(`a:${clientIp(c)}`, 300, 60_000)) return c.json({}, 429);
+    c.header("access-control-allow-origin", "*"); if (robot(c)) return c.json({ ok: true }); if (!allowVisitor(`a:${clientIp(c)}`, 300, 60_000)) return c.json({}, 429);
     let h: z.infer<typeof hit>, o: ReturnType<typeof originOf>; try { h = hit.parse(JSON.parse(await c.req.text())); o = originOf(h.u, h.r); } catch { return c.json({ error: "Not understood" }, 422); }
     const [s] = await owner`select id, workspace_id, domain from sites where public_id = ${h.s}`; if (!s) return c.json({}, 404); const d = s.domain.replace(/^www\./, ""), host = o.host.replace(/^www\./, ""); if (host !== d && !host.endsWith(`.${d}`)) return c.json({ error: "This address does not belong to the site" }, 403);
     const ids = await visitorIds(c, s.id), known = unsign(new URL(h.u).searchParams.get("mkc") ?? "", "visit");

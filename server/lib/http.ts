@@ -7,6 +7,7 @@ import type { Permission } from "../../shared/permissions.ts";
 import { ALL_PERMISSIONS } from "../../shared/permissions.ts";
 import { auth } from "../auth.ts";
 import { inWorkspace, owner, type Tx } from "../db/client.ts";
+import { limit, mustDo } from "./platform.ts";
 import { sha256 } from "./vault.ts";
 
 export type Actor = { type: "user" | "api_key" | "ai" | "automation" | "system"; id: string | null; name?: string };
@@ -28,7 +29,7 @@ export const requireWorkspace: MiddlewareHandler<Env> = async (c, next) => {
   if (bearer) {
     const [k] = await owner`update api_keys set last_used_at = now() where key_hash = ${sha256(bearer)} and revoked_at is null and exists (select 1 from workspaces w where w.id = workspace_id and w.deleted_at is null) and not exists (select 1 from blocked_users b where b.user_id = created_by) returning id, workspace_id, permissions, name, created_by, client_id, (select timezone from workspaces w where w.id = workspace_id) as timezone, ${holdsOn(owner`created_by`, owner`(select org_id from workspaces w where w.id = workspace_id)`)} as holds`;
     if (!k) fail(401, "This API key is not valid"); obey(c, k!.holds);
-    if (!allow(`key:${k!.id}`, 300, 60_000)) fail(429, "This key made more than 300 calls in a minute. Wait a moment.");
+    if (!allow(`key:${k!.id}`, limit("key"), 60_000)) fail(429, `This key made more than ${limit("key")} calls in a minute. Wait a moment.`);
     c.set("ws", k!.workspace_id); c.set("tz", k!.timezone); const now = k!.client_id ? await workspaceAccess(k!.created_by, k!.workspace_id) : null; if (k!.client_id && !now) fail(401, "The person who allowed this app has left the workspace"); c.set("perms", new Set((k!.permissions as string[]).filter((p) => !now || now.permissions.has(p)))); c.set("actor", { type: "api_key", id: k!.id, name: k!.name }); c.set("user", { id: k!.created_by, name: k!.name, email: "" });
     return next();
   }
@@ -37,7 +38,7 @@ export const requireWorkspace: MiddlewareHandler<Env> = async (c, next) => {
   const id = c.req.header("x-workspace-id") ?? c.req.query("workspace") ?? "";
   if (!z.string().uuid().safeParse(id).success) fail(400, "Choose a workspace");
   const access = await look(s!.user.id, id);
-  if (!access) fail(403, "You do not have access to this workspace"); obey(c, access!.holds);
+  if (!access) fail(403, "You do not have access to this workspace"); const must = mustDo(s!.user); if (must) fail(403, must === "confirm" ? "Confirm your email address first" : "Turn on two-step sign-in first"); obey(c, access!.holds);
   c.set("user", s!.user as any); c.set("actor", { type: "user", id: s!.user.id, name: s!.user.name });
   c.set("ws", id); c.set("perms", access!.permissions); c.set("tz", access!.timezone);
   await next();

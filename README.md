@@ -11,7 +11,7 @@ Markey is a marketing platform that you run yourself. Your social posts, email, 
 | Area | What you get |
 |---|---|
 | **Publish** | One post to all your accounts, calendar, month planner, best times, autopilot, carousels, captions, clips from long videos |
-| **Videos** | Fixed styles such as cartoon, whiteboard, quiz, news and photo tour. AI films with your own AI account, or with credits |
+| **Videos** | Fixed styles such as cartoon, whiteboard, quiz, news and photo tour. AI films with your own AI account, or with credits. Videos from your own words, pictures or other videos |
 | **Inbox** | Messages and comments from every channel, automatic answers, comment replies |
 | **Customers** | Contacts, segments, lead scores, deals, forms, meetings, popups, reviews |
 | **Email** | Campaigns, senders, tracking, unsubscribe handling |
@@ -101,7 +101,7 @@ Then create your account, open the **Developer** page and enter the setup code. 
 |---|---|
 | [Hosting](docs/HOSTING.md) | Putting it online, updates and backups |
 | [Connect the networks](docs/NETWORKS.md) | The developer. Set up each network once, then everyone only clicks Connect |
-| [The developer page](docs/OWNER.md) | The developer. Companies, people, holds, notices, credits and logs |
+| [The developer page](docs/OWNER.md) | The developer. Companies, people, holds, notices, prices, security and logs |
 | [Email](docs/EMAIL.md) | Mail for the platform and mail for campaigns |
 | [API and webhooks](docs/API.md) | Your own code |
 | [AI apps](docs/MCP.md) | Claude, ChatGPT and other MCP apps |

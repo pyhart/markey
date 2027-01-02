@@ -65,6 +65,25 @@ When you delete someone:
 
 You cannot block or delete yourself.
 
+## Videos and prices
+
+The tab **Videos** has the keys of the video services, your profit in percent, the price of each quality and each template, and a switch for each quality. [Videos and credits](VIDEOS.md) explains it.
+
+## Security
+
+The tab **Security** sets the limits for everyone. They work at once.
+
+| Group | What you can set |
+|---|---|
+| **Signing in** | Tries each minute, new accounts, the shortest password, and after how many days people sign in again |
+| **Videos** | How many a company can make in a day and at the same time |
+| **Requests** | AI requests of a person, calls of an API key, and how strict forms, bookings, shops and chat are with visitors |
+
+- Each number has a safe range, so you cannot lock everyone out by mistake.
+- **People must confirm their email address** needs email to be set up first.
+- **Everyone must use two-step sign-in** needs it on your own account first.
+- **Sign everybody out** ends every sign-in except yours.
+
 ## Logs
 
 The top of the tab **Logs** shows if the server, the database, the website, the disk, the posts and the email work. A yellow picture means that something needs you.

@@ -21,7 +21,7 @@ const schema = z.object({
   WHISPER_MODEL: z.string().optional(), // path to a whisper.cpp model file, for captions without a paid service
   PIPER: z.string().optional(), PIPER_VOICE: z.string().optional(), // the piper program and a voice file, for free voices on any server
   PLATFORM_ADMINS: z.string().default(""), // e-mail addresses of the people who run this platform and set its prices
-  PLATFORM_FAL_KEY: z.string().optional(), PLATFORM_STRIPE_KEY: z.string().optional(), // for videos sold with credits
+  PLATFORM_FAL_KEY: z.string().optional(), PLATFORM_HIGGSFIELD_KEY: z.string().optional(), PLATFORM_STRIPE_KEY: z.string().optional(), // for videos sold with credits
   FFMPEG: z.string().default("ffmpeg"), FFPROBE: z.string().default("ffprobe"),
   TUNNEL: z.string().optional(), // the cloudflared program, for a free public address without a domain
   SITE_URL: z.string().url().optional(), SITE_KEY: z.string().min(16).optional(), // with TUNNEL: connects itself to this website the first time

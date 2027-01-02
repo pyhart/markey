@@ -7,6 +7,7 @@ import { ALL_PERMISSIONS, SYSTEM_ROLES } from "../../shared/permissions.ts";
 import { owner, inWorkspace } from "../db/client.ts";
 import { env } from "../env.ts";
 import { type Env, audit, body, can, db, fail, found, id, ip, need, pick, requireUser, requireWorkspace, uuid } from "../lib/http.ts";
+import { limit, mustDo } from "../lib/platform.ts";
 import { systemMail } from "../lib/mail.ts";
 import { newWorkspaceKey, sha256, token } from "../lib/vault.ts";
 
@@ -34,7 +35,7 @@ export const account = new Hono<Env>().use(requireUser)
       left join org_members om on om.org_id = w.org_id and om.user_id = ${u} and om.role in ('owner','admin')
       left join workspace_members m on m.workspace_id = w.id and m.user_id = ${u} where w.deleted_at is null and (om.user_id is not null or m.user_id is not null) order by w.name`;
     const [{ hold }] = await owner`select ${holdsOn(u, null)}->0 as hold`, notices = await owner`select n.id, n.body, n.created_at from notices n where (n.user_id = ${u} or (n.user_id is null and n.org_id is null and n.created_at > (select "createdAt" from auth."user" where id = ${u})) or n.org_id in (select org_id from org_members where user_id = ${u})) and not exists (select 1 from notice_reads r where r.notice_id = n.id and r.user_id = ${u}) order by n.created_at limit 10`;
-    const [ask] = await owner`select status from join_requests where user_id = ${u}`; return c.json({ user: c.get("user"), orgs, workspaces, hold, notices, request: ask?.status ?? null });
+    const [ask] = await owner`select status from join_requests where user_id = ${u}`; return c.json({ user: c.get("user"), orgs, workspaces, hold, notices, request: ask?.status ?? null, must: mustDo(c.get("user")), password: limit("password") });
   })
   .post("/notices/:id/read", async (c) => { await owner`insert into notice_reads (notice_id, user_id) select id, ${c.get("user").id} from notices where id = ${id(c)} on conflict do nothing`; return c.json({ ok: true }); })
   .post("/orgs", async (c) => {

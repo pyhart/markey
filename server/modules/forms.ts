@@ -6,7 +6,7 @@ import { esc } from "../../shared/email.ts";
 import { inWorkspace, owner, type Tx } from "../db/client.ts";
 import { env, publicUrl } from "../env.ts";
 import { audit, body, can, db, type Env, emit, fail, found, id, notify, pick, requireWorkspace, uuid } from "../lib/http.ts";
-import { allow, clientIp } from "../lib/limit.ts";
+import { allowVisitor, clientIp } from "../lib/limit.ts";
 import { json, missing, page } from "../lib/page.ts";
 import { setConsent, splitName, upsertContact } from "../lib/people.ts";
 import { sign, token, unsign } from "../lib/vault.ts";
@@ -66,7 +66,7 @@ export const formsPublic = new Hono()
     return page(c, { title: s.title || f.name, accent: s.accent, lang: s.lang, frame: true, css: `.r{display:flex;gap:6px}.r .o{border:1px solid var(--line);border-radius:8px;padding:10px 14px}.log p{padding:10px 14px;border-radius:12px;width:fit-content;max-width:85%;margin:0 0 10px;overflow-wrap:anywhere}.log .them{background:#eef2f5}.log .me{background:var(--a);color:var(--on);margin-inline-start:auto}.now button{margin-inline-end:8px}${embed ? "main{padding:4px 2px;max-width:none}" : ""}`, body: `<main>${s.title ? `<h1>${esc(s.title)}</h1>` : ""}<${f.mode === "chat" ? "div" : "form"} id="form" novalidate></${f.mode === "chat" ? "div" : "form"}><div class="hp" aria-hidden="true"><label>Website<input id="hp" tabindex="-1" autocomplete="off"></label></div><noscript>Turn on JavaScript to fill in this form.</noscript></main>`, script: `window.__F=${json(data)};${CLIENT}` });
   })
   .post("/f/:pub", async (c) => {
-    const f = await getForm(c.req.param("pub")); if (!f) return c.json({ error: "This form is closed" }, 404); if (!allow(`form:${clientIp(c)}`, 60, 60_000)) return c.json({ error: "Too many answers at once. Wait a minute." }, 429);
+    const f = await getForm(c.req.param("pub")); if (!f) return c.json({ error: "This form is closed" }, 404); if (!allowVisitor(`form:${clientIp(c)}`, 60, 60_000)) return c.json({ error: "Too many answers at once. Wait a minute." }, 429);
     const b = z.object({ id: uuid, token: z.string(), answers: z.record(z.string(), z.any()), complete: z.boolean(), url: z.string().max(4000).nullish(), referrer: z.string().max(2000).nullish(), website: z.string().max(500).nullish() }).safeParse(await c.req.json().catch(() => null)); if (!b.success) return c.json({ error: "Not understood" }, 422);
     const t = unsign(b.data.token, "form"); if (!t || t.f !== f.id) return c.json({ error: "This form was open for too long. Reload the page and try again." }, 422); if (f.status !== "live" && !t.p) return c.json({ error: "This form is closed" }, 410);
     const { answers, errors } = readAnswers(f.fields, b.data.answers, b.data.complete); if (Object.keys(errors).length) return c.json({ errors, error: "Check the marked answers" }, 422);

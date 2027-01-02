@@ -9,7 +9,7 @@ import { type Conn, openConnection, withConnection } from "../lib/connections.ts
 import { type Env, body, can, db, emit, fail, found, id, notify, requireWorkspace, uuid } from "../lib/http.ts";
 import { type Attachment, conversationFromId, CHANNEL, cutQuote, deliver, event, htmlToText, messageStatus, newConversation, queueMessage, receive, windowOpen } from "../lib/inbox.ts";
 import { loop } from "../lib/jobs.ts";
-import { allow, clientIp } from "../lib/limit.ts";
+import { allowVisitor, clientIp } from "../lib/limit.ts";
 import { mediaUrl, saveMedia } from "../lib/media.ts";
 import { api, ApiError, safeFetch, said } from "../lib/net.ts";
 import { upsertContact } from "../lib/people.ts";
@@ -112,7 +112,7 @@ export const inboxPublic = new Hono()
   .options("/w/:pub/*", async (c) => { const s = await site(c.req.param("pub")); return s && cors(c, s) ? c.body(null, 204) : c.body(null, 403); })
   .get("/w/:pub/config", async (c) => { const s = await site(c.req.param("pub")); if (!s || !cors(c, s)) return c.json({}, 403); return c.json({ enabled: s.chat_enabled, ...s.chat }); })
   .post("/w/:pub/messages", async (c) => {
-    const s = await site(c.req.param("pub")); if (!s?.chat_enabled || !s.connection_id || !cors(c, s)) return c.json({ error: "Chat is off" }, 403); if (!allow(`chat:${ipOf(c)}:${s.id}`, 30, 60_000)) return c.json({ error: "Slow down a little" }, 429);
+    const s = await site(c.req.param("pub")); if (!s?.chat_enabled || !s.connection_id || !cors(c, s)) return c.json({ error: "Chat is off" }, 403); if (!allowVisitor(`chat:${ipOf(c)}:${s.id}`, 30, 60_000)) return c.json({ error: "Slow down a little" }, 429);
     const b = z.object({ token: z.string().nullish(), id: uuid, text: z.string().trim().min(1).max(4000), name: z.string().max(120).nullish(), email: z.string().email().nullish().or(z.literal("")), page: z.string().max(500).nullish() }).safeParse(await c.req.json().catch(() => ({}))); if (!b.success) return c.json({ error: "Write a message" }, 422);
     const known = b.data.token ? unsign(b.data.token, "chat") : null, v = known?.s === s.id ? known.v : token(16);
     const r = await inWorkspace(s.workspace_id, async (tx) => { if (b.data.email) { const [other] = await tx`select id from contacts where lower(email) = ${b.data.email.toLowerCase()} and not exists (select 1 from contact_identities i where i.contact_id = contacts.id and i.channel = 'webchat' and i.external_id = ${v})`; const out = await receive(tx, { connectionId: s.connection_id, channel: "webchat", user: v, name: b.data.name, email: other ? null : b.data.email, messageId: b.data.id, text: b.data.text, meta: { page: b.data.page } }); if (out && other) await event(tx, out.conversationId, `The visitor gave ${b.data.email}, which belongs to an existing contact. Merge them if it is the same person.`); return out; } return receive(tx, { connectionId: s.connection_id, channel: "webchat", user: v, name: b.data.name, messageId: b.data.id, text: b.data.text, meta: { page: b.data.page } }); });
